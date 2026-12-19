@@ -20,7 +20,7 @@ export default function Login() {
     try {
       const r = await api.login({ email, password });
       setSession({ token: r.access_token, user: r.user });
-      location.replace("/");
+      location.replace("/dashboard");
     } catch (err) {
       setError(errMsg(err));
     }

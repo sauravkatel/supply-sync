@@ -1,109 +1,177 @@
-"use client";
+import type { Metadata } from "next";
+import { Google_Sans_Code, Google_Sans_Flex } from "next/font/google";
+import Link from "next/link";
+import { ArrowRight, ArrowUpRight } from "lucide-react";
+import { Logo } from "@repo/ui/icon";
+import "./landing.css";
 
-import type { BusinessSummary, StockMovement } from "@repo/api-contract";
-import { ArrowRight } from "lucide-react";
-import { useState, type ReactNode } from "react";
-import { Badge } from "@/components/ds/badge";
-import { Button } from "@/components/ds/button";
-import { Card } from "@/components/ds/card";
-import { DataTable, type Column } from "@/components/ds/data-table";
-import { Notice } from "@/components/ds/notice";
-import { StatStrip } from "@/components/ds/stat-card";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { MovementChart } from "../components/movement-chart";
-import { Screen } from "../components/screen";
-import { api } from "../lib/api";
-import { money, when } from "../lib/fmt";
-import { errMsg, useLoad } from "../lib/use-load";
+const flex = Google_Sans_Flex({ subsets: ["latin"], variable: "--sp-flex", display: "swap" });
+const code = Google_Sans_Code({ subsets: ["latin"], variable: "--sp-code", display: "swap" });
 
-const cols: Column<StockMovement>[] = [
-  { key: "t", header: "When", render: (m) => when(m.timestamp) },
-  { key: "p", header: "Product", render: (m) => m.product_name },
-  { key: "ty", header: "Type", render: (m) => <Badge tone={m.movement_type === "IN" ? "ok" : m.movement_type === "OUT" ? "warn" : "info"}>{m.movement_type}</Badge> },
-  { key: "q", header: "Qty", numeric: true, render: (m) => m.quantity },
-  { key: "u", header: "By", render: (m) => m.user_name },
-];
-
-const greeting = () => {
-  const h = new Date().getHours();
-  return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+export const metadata: Metadata = {
+  title: "SupplySync | Your inventory, on autopilot.",
+  description:
+    "SupplySync tracks every stock movement, raises a reorder request when stock runs low and sends it to a manager for approval.",
 };
 
-function More({ href, children }: { href: string; children: ReactNode }) {
-  return (
-    <a href={href} className="inline-flex items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground">
-      {children}
-      <ArrowRight className="size-3.5" />
-    </a>
-  );
-}
+const steps = [
+  { title: "Stock movement", body: "Warehouse staff record stock in, stock out and adjustments. Each one keeps the product, quantity, user, time and an optional note." },
+  { title: "Low-stock detection", body: "After every stock out, SupplySync calculates current stock and compares it with the product's minimum level." },
+  { title: "Automatic reorder request", body: "If stock is at or below the minimum and no order is open, a pending request is created. The suggested quantity is target stock minus current stock." },
+  { title: "Manager approval", body: "A manager approves the request or rejects it with a note. Automatic requests are clearly marked." },
+  { title: "Goods receiving", body: "When the delivery arrives, staff receive it against the order. Stock goes up through a movement, never by editing a number." },
+  { title: "Shortfall detection", body: "If less arrives than was ordered, the order shows as partially received so the gap is not lost." },
+];
 
-function Body() {
-  const { data, error } = useLoad(api.dashboard);
-  const products = useLoad(api.products);
-  const [range, setRange] = useState("14");
-  const [sum, setSum] = useState<BusinessSummary>();
-  const [sumErr, setSumErr] = useState<string>();
-  const gen = () => api.summary().then(setSum, (e: unknown) => setSumErr(errMsg(e)));
+const features = [
+  { title: "Stock comes from movements", body: "Current stock is always calculated from the movement history. There is no number to overwrite, so the history explains every count." },
+  { title: "Reorders without chasing", body: "Low stock turns into a pending request on its own, and SupplySync will not raise a second one while an order is still open." },
+  { title: "Approvals that follow roles", body: "Admin, Manager and Warehouse Staff each get the access they need. The backend enforces it, not just the menu." },
+  { title: "An assistant for questions", body: "Ask the AI assistant about stock levels and orders instead of searching through tables." },
+];
 
-  if (error) return <Notice bad>{error}</Notice>;
-  if (!data) return null;
-  const n = products.data?.items.length;
+const roles = [
+  { name: "Admin", body: "Full access across products, stock, orders and approvals." },
+  { name: "Manager", body: "Manages products, stock and orders, and approves or rejects reorder requests." },
+  { name: "Warehouse Staff", body: "Records stock movements, creates orders and receives goods. Cannot approve orders." },
+];
+
+const sample = [
+  { name: "Espresso beans 1 kg", sku: "BEAN-1KG", stock: 4, min: 10, qty: 36, status: "Pending", auto: true },
+  { name: "Paper cups 12 oz", sku: "CUP-12", stock: 120, min: 200, qty: 880, status: "Pending", auto: true },
+  { name: "Oat milk 1 L", sku: "MILK-OAT", stock: 18, min: 24, qty: 78, status: "Approved", auto: true },
+];
+
+export default function Home() {
   return (
-    <>
-      <StatStrip
-        items={[
-          { label: "Inventory value", value: money(data.total_inventory_value), hint: n === undefined ? undefined : `Across ${n} products` },
-          { label: "Low-stock products", value: String(data.low_stock_count), alert: data.low_stock_count > 0, hint: data.low_stock_count > 0 ? "Need attention" : "All above minimum" },
-          { label: "Pending approvals", value: String(data.pending_approval_count), hint: data.pending_approval_count > 0 ? "Waiting on a manager" : "Nothing waiting" },
-          { label: "Delivery shortfalls", value: String(data.delivery_shortfall_count), alert: data.delivery_shortfall_count > 0, hint: data.delivery_shortfall_count > 0 ? "Received less than ordered" : "All deliveries complete" },
-        ]}
-      />
-      <div className="grid gap-4">
-        <Card
-          title="Stock movement"
-          description="Units received and used per day."
-          action={
-            <Tabs value={range} onValueChange={setRange}>
-              <TabsList>
-                <TabsTrigger value="7">7D</TabsTrigger>
-                <TabsTrigger value="14">14D</TabsTrigger>
-              </TabsList>
-            </Tabs>
-          }
-        >
-          <MovementChart data={data.movement_chart.slice(-Number(range))} />
-        </Card>
-      </div>
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card flush className="lg:col-span-2" title="Recent stock movements" action={<More href="/movements">View all</More>}>
-          <DataTable columns={cols} rows={data.recent_movements.slice(0, 6)} rowKey={(m) => m.id} />
-        </Card>
-        <Card title="Business summary" action={<Button size="sm" onClick={gen}>Generate</Button>}>
-          {sumErr ? <Notice bad>{sumErr}</Notice> : null}
-          {sum ? (
-            <div className="flex flex-col gap-3">
-              <p className="text-sm leading-relaxed">{sum.summary}</p>
-              <div className="flex flex-wrap gap-1.5">
-                {sum.low_stock_products.map((p) => <Badge key={p.id} tone="bad">{p.name} {p.current_stock}/{p.minimum_stock}</Badge>)}
-                {sum.pending_orders.map((o) => <Badge key={o.id} tone="warn">{o.product_name} x{o.quantity}</Badge>)}
-                {sum.recent_shortfalls.map((s) => <Badge key={s.id} tone="bad">{s.product_name} short {s.shortfall_quantity}</Badge>)}
-                {sum.top_moving_products.map((t) => <Badge key={t.product_id} tone="info">{t.product_name} {t.movement_quantity}</Badge>)}
-              </div>
+    <div className={`sp ${flex.variable} ${code.variable}`}>
+      <header className="sp-nav">
+        <div className="sp-wrap sp-nav-in">
+          <Link href="/" className="sp-brand" aria-label="SupplySync home">
+            <Logo size={26} />
+            <span>SupplySync</span>
+          </Link>
+          <nav className="sp-links" aria-label="Sections">
+            <a href="#how">How it works</a>
+            <a href="#features">Features</a>
+            <a href="#roles">Roles</a>
+          </nav>
+          <Link href="/login" className="sp-btn sp-btn-orange sp-btn-sm">
+            Sign in <ArrowUpRight size={16} aria-hidden />
+          </Link>
+        </div>
+      </header>
+
+      <main>
+        <section className="sp-hero">
+          <div className="sp-wrap">
+            <p className="sp-kicker">Inventory automation</p>
+            <h1>Your inventory, on autopilot.</h1>
+            <p className="sp-lede">
+              SupplySync tracks every stock movement, raises a reorder request when stock runs low and sends it to a manager for approval.
+            </p>
+            <div className="sp-cta">
+              <Link href="/login" className="sp-btn sp-btn-orange">
+                Sign in <ArrowRight size={18} aria-hidden />
+              </Link>
+              <a href="#how" className="sp-btn sp-btn-line">See how it works</a>
             </div>
-          ) : (
-            <span className="text-sm text-muted-foreground">Generate a briefing built from live data.</span>
-          )}
-        </Card>
-      </div>
-    </>
-  );
-}
+            <p className="sp-chip" aria-hidden>
+              <span>$</span> stock_out <i>→</i> low_stock <i>→</i> reorder_request
+            </p>
 
-export default function Dashboard() {
-  return (
-    <Screen href="/" title={(u) => `${greeting()}, ${u.name}.`} subtitle="Here's what's happening across your supply chain today.">
-      {() => <Body />}
-    </Screen>
+            <figure className="sp-window" aria-label="Sample low-stock view">
+              <div className="sp-window-bar">
+                <span className="sp-dots" aria-hidden><b /><b /><b /></span>
+                <span className="sp-window-title">Low stock · 3 items</span>
+                <span className="sp-tag">Sample data</span>
+              </div>
+              <div className="sp-table" role="table" aria-label="Low-stock products">
+                <div className="sp-row sp-row-h" role="row">
+                  <span role="columnheader">Product</span>
+                  <span role="columnheader">Stock</span>
+                  <span role="columnheader">Min</span>
+                  <span role="columnheader">Suggested</span>
+                  <span role="columnheader">Order</span>
+                </div>
+                {sample.map((r) => (
+                  <div className="sp-row" role="row" key={r.sku}>
+                    <span role="cell" className="sp-prod"><strong>{r.name}</strong><em>{r.sku}</em></span>
+                    <span role="cell" className="sp-num sp-low">{r.stock}</span>
+                    <span role="cell" className="sp-num">{r.min}</span>
+                    <span role="cell" className="sp-num">+{r.qty}</span>
+                    <span role="cell"><b className={r.status === "Approved" ? "sp-pill sp-pill-ok" : "sp-pill"}>{r.status}</b>{r.auto ? <small>Auto</small> : null}</span>
+                  </div>
+                ))}
+              </div>
+              <p className="sp-log">stock_out → stock 4 ≤ min 10 → pending reorder created, suggested 36 (target 40 − stock 4)</p>
+            </figure>
+          </div>
+        </section>
+
+        <section id="how" className="sp-sec sp-sec-dark">
+          <div className="sp-wrap">
+            <p className="sp-kicker sp-kicker-hot">How it works</p>
+            <h2>From a stock movement to a received order.</h2>
+            <ol className="sp-steps">
+              {steps.map((s, i) => (
+                <li key={s.title}>
+                  <span className="sp-step-n">{String(i + 1).padStart(2, "0")}</span>
+                  <h3>{s.title}</h3>
+                  <p>{s.body}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        <section id="features" className="sp-sec">
+          <div className="sp-wrap">
+            <p className="sp-kicker">Features</p>
+            <h2>Built around the reorder.</h2>
+            <div className="sp-cards">
+              {features.map((f) => (
+                <article key={f.title} className="sp-card">
+                  <h3>{f.title}</h3>
+                  <p>{f.body}</p>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section id="roles" className="sp-sec sp-sec-tint">
+          <div className="sp-wrap">
+            <p className="sp-kicker">Roles</p>
+            <h2>The right access for each person.</h2>
+            <div className="sp-roles">
+              {roles.map((r) => (
+                <div key={r.name} className="sp-role">
+                  <h3>{r.name}</h3>
+                  <p>{r.body}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="sp-final">
+          <div className="sp-wrap">
+            <h2>See your stock, orders and approvals in one place.</h2>
+            <Link href="/login" className="sp-btn sp-btn-orange">
+              Sign in to SupplySync <ArrowRight size={18} aria-hidden />
+            </Link>
+          </div>
+        </section>
+      </main>
+
+      <footer className="sp-foot">
+        <div className="sp-wrap sp-foot-in">
+          <span className="sp-brand"><Logo size={22} /><span>SupplySync</span></span>
+          <span>Your inventory, on autopilot.</span>
+          <Link href="/login">Sign in</Link>
+        </div>
+      </footer>
+    </div>
   );
 }

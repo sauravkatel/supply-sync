@@ -14,7 +14,7 @@ import { api } from "../lib/api";
 import { getSession, setSession } from "../lib/session";
 
 const nav = [
-  { href: "/", label: "Dashboard", Icon: LayoutDashboard },
+  { href: "/dashboard", label: "Dashboard", Icon: LayoutDashboard },
   { href: "/products", label: "Products", Icon: Package },
   { href: "/movements", label: "Stock movements", Icon: ArrowLeftRight },
   { href: "/orders", label: "Orders", Icon: ClipboardList },
