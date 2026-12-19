@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "scripts": {
     "dev": "tsx src/main.ts",
-    "start": "tsx src/main.ts",
+    "start": "node ./dist/src/main.js",
     "build": "tsc --noEmit",
     "seed": "tsx src/seed.ts",
     "check-types": "tsc --noEmit"
