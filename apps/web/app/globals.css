@@ -106,6 +106,40 @@
   --sidebar-ring: #ff7a2e;
 }
 
+.ember-light {
+  --background: #f8f4ee;
+  --foreground: #1a0e08;
+  --card: #fffaf4;
+  --card-foreground: #1a0e08;
+  --popover: #fffaf4;
+  --popover-foreground: #1a0e08;
+  --primary: #ff5b14;
+  --primary-foreground: #ffffff;
+  --secondary: #f0e8dd;
+  --secondary-foreground: #1a0e08;
+  --muted: #f3eee7;
+  --muted-foreground: #7a6558;
+  --accent: #efe4d6;
+  --accent-foreground: #1a0e08;
+  --destructive: #d9342b;
+  --border: #1a0e0818;
+  --input: #1a0e0824;
+  --ring: #c2410c;
+  --chart-1: #e8550f;
+  --chart-2: #f2a46b;
+  --chart-3: #7a2306;
+  --chart-4: #d98a4e;
+  --chart-5: #d9342b;
+  --sidebar: #f3eee7;
+  --sidebar-foreground: #1a0e08;
+  --sidebar-primary: #ff5b14;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #eadfd2;
+  --sidebar-accent-foreground: #1a0e08;
+  --sidebar-border: #1a0e0814;
+  --sidebar-ring: #c2410c;
+}
+
 @theme inline {
   --font-sans: var(--font-sans);
   --color-background: var(--background);
