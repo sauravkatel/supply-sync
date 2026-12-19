@@ -12,6 +12,7 @@ import { LoadError } from "../../components/load-error";
 import { Screen } from "../../components/screen";
 import { api } from "../../lib/api";
 import { orderTone, when } from "../../lib/fmt";
+import { formError } from "../../lib/validate";
 import { errMsg, useLoad } from "../../lib/use-load";
 import { Notice } from "@/components/ds/notice";
 
@@ -33,7 +34,9 @@ function Body({ user }: { user: User }) {
     addEventListener("hashchange", open);
     return () => removeEventListener("hashchange", open);
   }, []);
+  const [ferr, setFerr] = useState<string>();
   const [msg, setMsg] = useState<{ text: string; bad?: boolean }>();
+  useEffect(() => setFerr(undefined), [panel, creating]);
   const isMgr = MGR.includes(user.role);
 
   const run = async (fn: () => Promise<string | void>) => {
@@ -51,6 +54,9 @@ function Body({ user }: { user: User }) {
   const confirm = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!panel) return;
+    const bad = formError(e.currentTarget);
+    if (bad) return setFerr(bad);
+    setFerr(undefined);
     const f = new FormData(e.currentTarget);
     if (panel.kind === "reject")
       void run(async () => {
@@ -68,6 +74,9 @@ function Body({ user }: { user: User }) {
   const create = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = e.currentTarget;
+    const bad = formError(form);
+    if (bad) return setFerr(bad);
+    setFerr(undefined);
     const f = new FormData(form);
     void run(async () => {
       await api.createOrder({ product_id: String(f.get("product_id")), quantity: Number(f.get("quantity")) });
@@ -116,7 +125,8 @@ function Body({ user }: { user: User }) {
               <DialogHeader className="gap-1.5">
                 <DialogTitle className="text-lg">{panel.kind === "reject" ? `Reject ${panel.o.product_name}` : `Receive ${panel.o.product_name}`}</DialogTitle>
               </DialogHeader>
-              <form key={panel.o.id + panel.kind} onSubmit={confirm} className="flex flex-col gap-5">
+              <form noValidate key={panel.o.id + panel.kind} onSubmit={confirm} className="flex flex-col gap-5">
+                {ferr ? <Notice bad>{ferr}</Notice> : null}
                 {panel.kind === "reject" ? <Input label="Note (optional)" name="note" /> : <Input label="Quantity received" hint={`${panel.o.quantity - panel.o.received_quantity} remaining`} name="qty" type="number" min={1} max={panel.o.quantity - panel.o.received_quantity} defaultValue={panel.o.quantity - panel.o.received_quantity} required />}
                 <DialogFooter className="gap-2">
                   <Button type="button" variant="secondary" onClick={() => setPanel(undefined)}>Cancel</Button>
@@ -132,7 +142,8 @@ function Body({ user }: { user: User }) {
           <DialogHeader className="gap-1.5">
             <DialogTitle className="text-lg">New reorder request</DialogTitle>
           </DialogHeader>
-          <form onSubmit={create} className="flex flex-col gap-5">
+          <form noValidate onSubmit={create} className="flex flex-col gap-5">
+            {ferr ? <Notice bad>{ferr}</Notice> : null}
             <Select label="Product" name="product_id" required options={products.data?.items.map((p) => ({ value: p.id, label: p.name })) ?? []} />
             <Input label="Quantity" name="quantity" type="number" min={1} required />
             <DialogFooter className="gap-2">

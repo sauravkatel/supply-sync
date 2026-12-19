@@ -13,6 +13,7 @@ import { Screen } from "../../components/screen";
 import { api } from "../../lib/api";
 import { downloadCsv } from "../../lib/csv";
 import { money } from "../../lib/fmt";
+import { formError } from "../../lib/validate";
 import { errMsg, useLoad } from "../../lib/use-load";
 import { Notice } from "@/components/ds/notice";
 
@@ -29,6 +30,8 @@ function Body({ user }: { user: User }) {
 
   const save = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const bad = formError(e.currentTarget);
+    if (bad) return setErr(bad);
     const f = new FormData(e.currentTarget);
     const s = (k: string) => String(f.get(k) ?? "");
     const body = {
@@ -89,7 +92,7 @@ function Body({ user }: { user: User }) {
             <DialogTitle className="text-lg">{e ? `Edit ${e.name}` : "New product"}</DialogTitle>
             <DialogDescription>{e ? "Update this product's details. Stock is calculated from movements." : "Add a product to your catalogue. Stock starts at zero and comes from movements."}</DialogDescription>
           </DialogHeader>
-          <form key={e?.id ?? "new"} onSubmit={save} className="flex flex-col gap-5">
+          <form noValidate key={e?.id ?? "new"} onSubmit={save} className="flex flex-col gap-5">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Input label="Name" placeholder="Milk powder" name="name" defaultValue={e?.name} required />
               <Input label="SKU" placeholder="MP-25" name="sku" defaultValue={e?.sku} required />
