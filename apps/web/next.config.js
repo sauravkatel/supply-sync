@@ -5,7 +5,7 @@ const nextConfig = {
   devIndicators: false,
   allowedDevOrigins: ["**.*"],
   async rewrites() {
-    const apiOrigin = "13.232.79.93" || process.env.SUPPLY_SYNC_API_ORIGIN?.replace(/\/+$/, "");
+    const apiOrigin =  process.env.SUPPLY_SYNC_API_ORIGIN?.replace(/\/+$/, "");
 
     return [
       ...(apiOrigin
