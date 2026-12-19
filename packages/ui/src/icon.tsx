@@ -27,7 +27,7 @@ export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
 
 export function Logo({ size = 28 }: { size?: number }) {
   return (
-    <svg viewBox="0 0 64 64" width={size} height={size} fill="currentColor" aria-hidden>
+    <svg viewBox="4 4 56 57" width={size} height={size} fill="currentColor" aria-hidden>
       <rect x="11" y="36" width="12" height="12" rx="2.5" />
       <rect x="26" y="36" width="12" height="12" rx="2.5" />
       <rect x="26" y="21" width="12" height="12" rx="2.5" />

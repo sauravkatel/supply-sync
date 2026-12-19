@@ -1,5 +1,6 @@
 "use client";
 
+import { Label } from "@/components/ui/label";
 import type { MovementType, StockMovement } from "@repo/api-contract";
 import { Badge } from "@/components/ds/badge";
 import { Button } from "@/components/ds/button";
@@ -25,8 +26,8 @@ function Body() {
     { key: "p", header: "Product", render: (m) => <><strong>{m.product_name}</strong><div className="text-xs text-muted-foreground">{sku.get(m.product_id) ?? ""}</div></> },
     { key: "ty", header: "Type", render: (m) => <Badge tone={m.movement_type === "IN" ? "ok" : m.movement_type === "OUT" ? "warn" : "info"}>{m.movement_type}</Badge> },
     {
-      key: "q", header: "Qty", numeric: true, sort: (a, b) => a.quantity - b.quantity,
-      render: (m) => <span className={cn("font-medium", m.movement_type === "IN" && "text-emerald-500", m.movement_type === "OUT" && "text-amber-500")}>{m.movement_type === "IN" ? "+" : m.movement_type === "OUT" ? "−" : ""}{m.quantity}</span>,
+      key: "q", header: "Qty", sort: (a, b) => a.quantity - b.quantity,
+      render: (m) => <span className={cn("font-medium tabular-nums", m.movement_type === "IN" && "text-emerald-500", m.movement_type === "OUT" && "text-amber-500")}>{m.movement_type === "IN" ? "+" : m.movement_type === "OUT" ? "−" : ""}{m.quantity}</span>,
     },
     { key: "u", header: "By", render: (m) => m.user_name },
     { key: "n", header: "Note", render: (m) => <span className="text-muted-foreground">{m.note ?? "—"}</span> },
@@ -76,7 +77,7 @@ function Body() {
       <LoadError error={products.error ?? moves.error} retry={() => { void products.reload(); void moves.reload(); }} />
       <Card title="Record movement">
         <form onSubmit={submit} onChange={() => setMsg(undefined)} className="flex flex-col gap-3">
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(210px,1fr))] items-end gap-3.5">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(210px,1fr))] items-start gap-3.5 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_minmax(0,.8fr)_minmax(0,1.2fr)_auto]">
             <Select label="Product" value={product_id} onValueChange={setPid} options={products.data?.items.map((p) => ({ value: p.id, label: `${p.name} (${p.current_stock} in stock)` })) ?? []} />
             <Select
               label="Type"
@@ -88,9 +89,12 @@ function Body() {
                 { value: "ADJUSTMENT", label: "ADJUSTMENT (signed, e.g. -3)" },
               ]}
             />
-            <Input label="Quantity" type="number" step={1} value={qty} onChange={(e) => setQty(e.target.value)} hint={hint} required />
+            <Input label="Quantity" type="number" step={1} value={qty} onChange={(e) => setQty(e.target.value)} placeholder="Whole number" hint={after === undefined ? undefined : hint} required />
             <Input label="Note" name="note" placeholder="Optional" />
-            <Button type="submit" disabled={busy}>{busy ? "Recording..." : "Record"}</Button>
+            <div className="flex flex-col gap-1.5">
+              <Label aria-hidden className="invisible">.</Label>
+              <Button type="submit" className="h-10 px-8" disabled={busy}>{busy ? "Recording..." : "Record"}</Button>
+            </div>
           </div>
           {msg ? <Notice bad={msg.bad}>{msg.text}</Notice> : null}
         </form>

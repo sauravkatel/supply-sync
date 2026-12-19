@@ -4,9 +4,9 @@ import Link from "next/link";
 import type { CSSProperties } from "react";
 import { ArrowRight, ArrowUpRight } from "@phosphor-icons/react/ssr";
 import { Logo } from "@repo/ui/icon";
-import { CopyChip } from "./_landing/copy-chip";
 import { Effects } from "./_landing/effects";
 import { Nav } from "./_landing/nav";
+import { Flip, Steps } from "./_landing/pick";
 import { Showcase } from "./_landing/showcase";
 import "./landing.css";
 
@@ -14,12 +14,11 @@ const flex = Google_Sans_Flex({ subsets: ["latin"], variable: "--sp-flex", displ
 const code = Google_Sans_Code({ subsets: ["latin"], variable: "--sp-code", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "SupplySync | Your inventory, on autopilot.",
+  title: "SupplySync",
   description:
     "SupplySync tracks every stock movement, raises a reorder request when stock runs low and sends it to a manager for approval.",
 };
 
-const REPO = "https://github.com/sauravkatel/supply-sync";
 const title = ["Your inventory,", "on autopilot."];
 
 const steps = [
@@ -32,10 +31,18 @@ const steps = [
 ];
 
 const roles = [
-  { name: "Admin", body: "Full access across products, stock, orders and approvals." },
-  { name: "Manager", body: "Manages products, stock and orders, and approves or rejects reorder requests." },
-  { name: "Warehouse Staff", body: "Records stock movements, creates orders and receives goods. Cannot approve orders." },
+  { name: "Admin" },
+  { name: "Manager" },
+  { name: "Warehouse Staff" },
 ];
+
+const perms = [
+  ["Manage products", 1, 1, 0],
+  ["Record stock movements", 1, 1, 1],
+  ["Create orders", 1, 1, 1],
+  ["Receive goods", 1, 1, 1],
+  ["Approve or reject orders", 1, 1, 0],
+] as const;
 
 const faqs = [
   { q: "Where does current stock come from?", a: "It is always calculated from the movement history. There is no number to overwrite, so the history explains every count." },
@@ -116,7 +123,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
               </h1>
               <p>SupplySync tracks every stock movement, raises a reorder request when stock runs low and sends it to a manager for approval.</p>
               <div className="sp-hero-actions">
-                <CopyChip label="git clone" text={REPO} />
+                <Link href="/signup" className="sp-btn sp-btn-light">
+                  Get started <ArrowRight className="arrow" aria-hidden />
+                </Link>
               </div>
             </div>
           </div>
@@ -129,15 +138,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
               <h2>From a stock movement to a received order</h2>
               <p>Six steps, each one recorded, so nothing about your stock is a guess.</p>
             </div>
-            <ol className="sp-flow">
-              {steps.map((s, i) => (
-                <li key={s.title} {...enter(i % 3)}>
-                  <span className="n">{String(i + 1).padStart(2, "0")}</span>
-                  <h3>{s.title}</h3>
-                  <p>{s.body}</p>
-                </li>
-              ))}
-            </ol>
+            <Steps items={steps} />
 
             <div className="sp-feats">
               <Feature cls="" heading="Stock comes from movements" body="Current stock is always calculated from the movement history. There is no number to overwrite, so the history explains every count.">
@@ -182,23 +183,33 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
               <div className="sp-try-copy">
                 <h2>Walk a reorder from stock out to approval</h2>
                 <p>Sign in, record a stock out and watch a pending request appear for a manager to approve.</p>
-                <CopyChip label="flow" text="stock_out → low_stock → reorder_request" />
                 <div className="sp-try-actions">
                   <Link href="/login" className="sp-btn sp-btn-light">
                     Sign in <ArrowRight className="arrow" aria-hidden />
                   </Link>
-                  <a href={REPO} className="sp-btn sp-btn-ghost">
-                    Source <ArrowUpRight className="arrow" aria-hidden />
-                  </a>
+                  <Link href="/signup" className="sp-btn sp-btn-ghost">
+                    Create account <ArrowUpRight className="arrow" aria-hidden />
+                  </Link>
                 </div>
               </div>
-              <div className="sp-roles">
-                {roles.map((r) => (
-                  <div className="sp-role" key={r.name}>
-                    <h3>{r.name}</h3>
-                    <p>{r.body}</p>
-                  </div>
-                ))}
+              <div className="sp-matrix-wrap">
+              <table className="sp-matrix">
+                <thead>
+                  <tr><th /><th><span>Admin</span></th><th><span>Manager</span></th><th><span>Staff</span></th></tr>
+                </thead>
+                <tbody>
+                  {perms.map(([label, ...v]) => (
+                    <tr key={label}>
+                      <th scope="row">{label}</th>
+                      {v.map((y, j) => <td key={j}>
+                          <i data-y={y} role="img" aria-label={y ? "Yes" : "No"}>
+                            {y ? <svg viewBox="0 0 16 16" aria-hidden><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg> : null}
+                          </i>
+                        </td>)}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
               </div>
             </div>
           </div>
@@ -209,13 +220,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
             <div className="sp-sec-head" {...enter()}>
               <h2>Common questions</h2>
             </div>
-            <div className="sp-faq">
-              {faqs.map((f, i) => (
-                <div key={f.q} {...enter(i % 2)}>
-                  <h3>{f.q}</h3>
-                  <p>{f.a}</p>
-                </div>
-              ))}
+            <div {...enter()}>
+              <Flip items={faqs} />
             </div>
           </div>
         </section>
@@ -225,7 +231,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
         <div className="sp-wrap-wide">
           <div className="sp-foot-in">
             <div>
-              <Link href="/" className="sp-foot-brand"><Logo size={20} />SupplySync</Link>
+              <Link href="/" className="sp-foot-brand"><Logo size={26} />SupplySync</Link>
               <p className="sp-foot-tag">Your inventory, on autopilot.</p>
             </div>
             <div className="sp-foot-cols">
@@ -238,17 +244,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
                 </ul>
               </div>
               <div>
-                <h4>Theme</h4>
-                <div className="sp-theme">
-                  <a href="/" aria-current={!charcoal}>Ember</a>
-                  <a href="/?theme=charcoal" aria-current={charcoal}>Charcoal</a>
-                </div>
-              </div>
-              <div>
                 <h4>Project</h4>
                 <ul>
                   <li><Link href="/login">Sign in</Link></li>
-                  <li><a href={REPO}>GitHub</a></li>
+                  <li><Link href="/signup">Create account</Link></li>
                 </ul>
               </div>
             </div>

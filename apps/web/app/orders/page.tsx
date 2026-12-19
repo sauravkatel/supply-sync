@@ -7,6 +7,7 @@ import { Card } from "@/components/ds/card";
 import { DataTable, type Column } from "@/components/ds/data-table";
 import { Input, Select } from "@/components/ds/input";
 import { useState } from "react";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { LoadError } from "../../components/load-error";
 import { Screen } from "../../components/screen";
 import { api } from "../../lib/api";
@@ -21,6 +22,7 @@ function Body({ user }: { user: User }) {
   const orders = useLoad(api.orders);
   const products = useLoad(api.products);
   const [panel, setPanel] = useState<Panel>();
+  const [creating, setCreating] = useState(false);
   const [msg, setMsg] = useState<{ text: string; bad?: boolean }>();
   const isMgr = MGR.includes(user.role);
 
@@ -29,6 +31,7 @@ function Body({ user }: { user: User }) {
       const text = await fn();
       setMsg(text ? { text } : undefined);
       setPanel(undefined);
+      setCreating(false);
       await orders.reload();
     } catch (x) {
       setMsg({ text: errMsg(x), bad: true });
@@ -69,11 +72,11 @@ function Body({ user }: { user: User }) {
     {
       key: "s", header: "Status",
       render: (o) => (
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex items-center gap-1.5">
           <Badge tone={orderTone[o.status]}>{o.status}</Badge>
           {o.is_automatic ? <Badge tone="info">Auto</Badge> : null}
           {o.status === "Partially Received" ? <Badge tone="bad">Short {o.quantity - o.received_quantity}</Badge> : null}
-          {o.rejection_note ? <span className="text-xs text-muted-foreground">{o.rejection_note}</span> : null}
+          {o.rejection_note ? <span className="max-w-56 truncate text-xs text-muted-foreground" title={o.rejection_note}>{o.rejection_note}</span> : null}
         </div>
       ),
     },
@@ -96,25 +99,40 @@ function Body({ user }: { user: User }) {
     <>
       <LoadError error={orders.error ?? products.error} retry={() => { void orders.reload(); void products.reload(); }} />
       {msg ? <Notice bad={msg.bad}>{msg.text}</Notice> : null}
-      {panel ? (
-        <Card title={panel.kind === "reject" ? `Reject ${panel.o.product_name}` : `Receive ${panel.o.product_name} (ordered ${panel.o.quantity})`}>
-          <form key={panel.o.id + panel.kind} onSubmit={confirm} className="grid grid-cols-[repeat(auto-fit,minmax(210px,1fr))] items-end gap-3.5">
-            {panel.kind === "reject" ? <Input label="Note (optional)" name="note" /> : <Input label="Quantity received" name="qty" type="number" min={1} max={panel.o.quantity} defaultValue={panel.o.quantity} required />}
-            <span className="inline-flex flex-wrap gap-2">
-              <Button type="submit">Confirm</Button>
-              <Button variant="secondary" onClick={() => setPanel(undefined)}>Cancel</Button>
-            </span>
+      <Dialog open={!!panel} onOpenChange={(o) => { if (!o) setPanel(undefined); }}>
+        <DialogContent className="gap-5 rounded-2xl border-0 bg-popover p-7 shadow-2xl sm:max-w-md">
+          {panel ? (
+            <>
+              <DialogHeader className="gap-1.5">
+                <DialogTitle className="text-lg">{panel.kind === "reject" ? `Reject ${panel.o.product_name}` : `Receive ${panel.o.product_name}`}</DialogTitle>
+              </DialogHeader>
+              <form key={panel.o.id + panel.kind} onSubmit={confirm} className="flex flex-col gap-5">
+                {panel.kind === "reject" ? <Input label="Note (optional)" name="note" /> : <Input label="Quantity received" hint={`Ordered ${panel.o.quantity}`} name="qty" type="number" min={1} max={panel.o.quantity} defaultValue={panel.o.quantity} required />}
+                <DialogFooter className="gap-2">
+                  <Button type="button" variant="secondary" onClick={() => setPanel(undefined)}>Cancel</Button>
+                  <Button type="submit">Confirm</Button>
+                </DialogFooter>
+              </form>
+            </>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+      <Dialog open={creating} onOpenChange={setCreating}>
+        <DialogContent className="gap-5 rounded-2xl border-0 bg-popover p-7 shadow-2xl sm:max-w-md">
+          <DialogHeader className="gap-1.5">
+            <DialogTitle className="text-lg">New reorder request</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={create} className="flex flex-col gap-5">
+            <Select label="Product" name="product_id" required options={products.data?.items.map((p) => ({ value: p.id, label: p.name })) ?? []} />
+            <Input label="Quantity" name="quantity" type="number" min={1} required />
+            <DialogFooter className="gap-2">
+              <Button type="button" variant="secondary" onClick={() => setCreating(false)}>Cancel</Button>
+              <Button type="submit">Create request</Button>
+            </DialogFooter>
           </form>
-        </Card>
-      ) : null}
-      <Card title="New reorder request">
-        <form onSubmit={create} className="grid grid-cols-[repeat(auto-fit,minmax(210px,1fr))] items-end gap-3.5">
-          <Select label="Product" name="product_id" required options={products.data?.items.map((p) => ({ value: p.id, label: p.name })) ?? []} />
-          <Input label="Quantity" name="quantity" type="number" min={1} required />
-          <Button type="submit">Create request</Button>
-        </form>
-      </Card>
-      <Card flush title="All orders">
+        </DialogContent>
+      </Dialog>
+      <Card flush title="All orders" action={<Button size="sm" onClick={() => setCreating(true)}>New reorder request</Button>}>
         <DataTable columns={cols} rows={orders.data?.items ?? []} rowKey={(o) => o.id} loading={orders.loading} empty="No reorder requests yet." />
       </Card>
     </>

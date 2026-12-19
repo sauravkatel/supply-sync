@@ -14,7 +14,6 @@ const links = [
 /** Floating glass pill: turns light after the hero, tucks away while scrolling down. */
 export function Nav() {
   const [tucked, setTucked] = useState(false);
-  const [light, setLight] = useState(false);
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -24,7 +23,6 @@ export function Nav() {
     const run = () => {
       raf = 0;
       const y = window.scrollY;
-      setLight(y > (hero ? hero.offsetHeight * 0.62 : 520));
       if (y > last + 6 && y > 320) {
         setTucked(true);
         setOpen(false);
@@ -47,9 +45,9 @@ export function Nav() {
   }, []);
 
   return (
-    <nav aria-label="Main" className={`sp-nav${light ? " on-light" : ""}`} data-tucked={tucked}>
+    <nav aria-label="Main" className="sp-nav" data-tucked={tucked}>
       <Link className="sp-nav-logo" href="/" aria-label="SupplySync home">
-        <Logo size={20} />
+        <Logo size={24} />
         SupplySync
       </Link>
       <div className="sp-nav-links">

@@ -1,7 +1,7 @@
 "use client";
 
 import type { Role, User } from "@repo/api-contract";
-import { Check, Fire, FireSimple, IdentificationBadge, CaretUp as ChevronUp, SignOut as LogOut, Monitor, Moon, Palette, Sun, Users } from "@phosphor-icons/react";
+import { Check, FireSimple, IdentificationBadge, CaretUp as ChevronUp, SignOut as LogOut, Monitor, Moon, Palette, Sun, Users } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -16,21 +16,19 @@ import { DEMO_ACCOUNTS } from "@/lib/mock";
 import { getSession, setSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
-type Theme = "light" | "dark" | "ember" | "ember-light" | "system";
+type Theme = "light" | "dark" | "ember-light" | "system";
 
 const initials = (name: string) => name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
 
 const apply = (t: Theme) => {
-  const dark = t === "dark" || t === "ember" || (t === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+  const dark = t === "dark" || (t === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
   document.documentElement.classList.toggle("dark", dark);
-  document.documentElement.classList.toggle("ember", t === "ember");
   document.documentElement.classList.toggle("ember-light", t === "ember-light");
 };
 
 const themes: { value: Theme; label: string; icon: typeof Sun }[] = [
   { value: "light", label: "Light", icon: Sun },
   { value: "dark", label: "Dark", icon: Moon },
-  { value: "ember", label: "Ember dark", icon: Fire },
   { value: "ember-light", label: "Ember light", icon: FireSimple },
   { value: "system", label: "System", icon: Monitor },
 ];
@@ -53,7 +51,7 @@ export function NavUser({ user, onSignOut }: { user: User; onSignOut: () => void
   useEffect(() => {
     try {
       const t = localStorage.getItem("ss-theme");
-      setTheme(t === "light" || t === "dark" || t === "ember" || t === "ember-light" ? t : "system");
+      setTheme(t === "light" || t === "dark" || t === "ember-light" ? t : "system");
     } catch {}
   }, []);
   const pick = (t: Theme) => {

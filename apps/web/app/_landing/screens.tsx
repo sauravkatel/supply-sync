@@ -1,5 +1,5 @@
 import { Logo } from "@repo/ui/icon";
-import { ArrowsLeftRight as ArrowLeftRight, ClipboardText as ClipboardList, SquaresFour as LayoutDashboard, Package, Sparkle as Sparkles } from "@phosphor-icons/react/ssr";
+import { ArrowsLeftRight as ArrowLeftRight, ClipboardText as ClipboardList, SquaresFour as LayoutDashboard, ChartLineUp, ListChecks, Package, Sparkle as Sparkles, Truck, UsersThree } from "@phosphor-icons/react/ssr";
 import type { ReactNode } from "react";
 
 /* Illustrative screens drawn in HTML at a fixed 1200 x 694 canvas. Sample data only. */
@@ -7,9 +7,13 @@ import type { ReactNode } from "react";
 const nav = [
   { label: "Dashboard", Icon: LayoutDashboard },
   { label: "Products", Icon: Package },
+  { label: "Suppliers", Icon: Truck },
+  { label: "Customers", Icon: UsersThree },
+  { label: "Analytics", Icon: ChartLineUp },
   { label: "Stock movements", Icon: ArrowLeftRight },
   { label: "Orders", Icon: ClipboardList },
   { label: "AI assistant", Icon: Sparkles },
+  { label: "Audit log", Icon: ListChecks },
 ];
 
 function Shell({ active, title, sub, action, children }: { active: string; title: string; sub: string; action?: string; children: ReactNode }) {
@@ -136,6 +140,27 @@ export function AssistantScreen() {
         <div className="ss-msg me">Show me the pending ones.</div>
         <div className="ss-msg bot">ORD-1042 (36 units) and ORD-1041 (880 units). Both were created automatically after a stock out.</div>
         <div className="ss-input">Ask anything about your stock…</div>
+      </div>
+    </Shell>
+  );
+}
+
+export function AuditScreen() {
+  const rows = [
+    ["09:42", "Mohan Manager", "Approved ORD-1039 (Oat milk 1 L, 78)"],
+    ["09:15", "System", "Created ORD-1042 for Espresso beans 1 kg after stock out"],
+    ["08:58", "Sita Staff", "Recorded sale of 6 × Espresso beans 1 kg"],
+    ["08:31", "Mohan Manager", "Changed minimum stock of Paper cups 12 oz to 200"],
+    ["Yesterday", "Sita Staff", "Received ORD-1034: 22 of 40 filter papers"],
+    ["Yesterday", "Mohan Manager", "Rejected ORD-1031 (Vanilla syrup 750 ml)"],
+  ] as const;
+  return (
+    <Shell active="Audit log" title="Audit log" sub="Who changed what, newest first.">
+      <div className="ss-card ss-table">
+        <div className="ss-tr ss-th ss-cols-aud"><span>When</span><span>User</span><span>Action</span></div>
+        {rows.map(([t, u, a]) => (
+          <div key={t + a} className="ss-tr ss-cols-aud"><span className="ss-num">{t}</span><span className="ss-name">{u}</span><span>{a}</span></div>
+        ))}
       </div>
     </Shell>
   );

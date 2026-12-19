@@ -10,7 +10,7 @@ export function Input({ label, hint, id, className, ...rest }: ComponentProps<ty
   return (
     <div className="flex flex-col gap-1.5">
       {label ? <Label htmlFor={id}>{label}</Label> : null}
-      <I id={id} className={cn("h-10 rounded-lg border-0 bg-card px-3.5 text-sm shadow-xs placeholder:text-muted-foreground/60 focus-visible:ring-2 focus-visible:ring-foreground/10", className)} {...rest} />
+      <I id={id} className={cn("h-10 rounded-lg border-0 bg-muted dark:bg-muted px-3.5 text-sm shadow-none ring-1 ring-inset ring-border placeholder:text-muted-foreground/60 focus-visible:bg-background focus-visible:ring-2 focus-visible:ring-foreground/25", className)} {...rest} />
       {hint ? <span className="text-xs text-muted-foreground">{hint}</span> : null}
     </div>
   );
@@ -30,7 +30,7 @@ export function Select({
     <div className="flex flex-col gap-1.5">
       {label ? <Label htmlFor={id}>{label}</Label> : null}
       <S {...rest}>
-        <SelectTrigger id={id} className={cn("w-full border-0 bg-muted hover:bg-muted dark:bg-muted dark:hover:bg-muted focus-visible:border-transparent focus-visible:ring-0 focus-visible:bg-accent dark:focus-visible:bg-accent data-[state=open]:ring-0", className)}>
+        <SelectTrigger id={id} className={cn("w-full data-[size=default]:h-10 rounded-lg border-0 bg-muted hover:bg-muted dark:bg-muted dark:hover:bg-muted focus-visible:border-transparent focus-visible:ring-0 focus-visible:bg-accent dark:focus-visible:bg-accent ring-1 ring-inset ring-border data-[state=open]:ring-1 data-[state=open]:ring-foreground/25", className)}>
           <SelectValue placeholder={placeholder ?? "Select"} />
         </SelectTrigger>
         <SelectContent>

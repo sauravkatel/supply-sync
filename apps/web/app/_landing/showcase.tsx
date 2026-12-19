@@ -1,13 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { AssistantScreen, DashboardScreen, OrdersScreen, ProductsScreen } from "./screens";
+import { AssistantScreen, AuditScreen, DashboardScreen, OrdersScreen, ProductsScreen } from "./screens";
 
 const tabs = [
   { id: "dashboard", label: "Dashboard", screen: <DashboardScreen /> },
   { id: "products", label: "Products", screen: <ProductsScreen /> },
   { id: "orders", label: "Orders", screen: <OrdersScreen /> },
   { id: "assistant", label: "Assistant", screen: <AssistantScreen /> },
+  { id: "audit", label: "Audit log", screen: <AuditScreen /> },
 ];
 
 const W = 1200;
@@ -24,18 +25,19 @@ export function Showcase() {
   const stage = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
-  const paused = useRef(false);
+  const touched = useRef(0);
   const visible = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const go = useCallback((i: number) => {
+    touched.current = Date.now();
     setActive((cur) => {
       if (i === cur) return cur;
       setPrev(cur);
       setDir(i > cur || (cur === tabs.length - 1 && i === 0) ? "next" : "back");
       setTurned(true);
       clearTimeout(timer.current);
-      timer.current = setTimeout(() => setPrev(null), 1000);
+      timer.current = setTimeout(() => setPrev(null), 400);
       return i;
     });
   }, []);
@@ -99,16 +101,16 @@ export function Showcase() {
     const io = new IntersectionObserver(([e]) => (visible.current = !!e?.isIntersecting), { threshold: 0.35 });
     io.observe(el);
     const id = setInterval(() => {
-      if (visible.current && !paused.current && !document.hidden) setActive((cur) => {
+      if (visible.current && Date.now() - touched.current > 4000 && !document.hidden) setActive((cur) => {
         const n = (cur + 1) % tabs.length;
         setPrev(cur);
         setDir("next");
         setTurned(true);
         clearTimeout(timer.current);
-        timer.current = setTimeout(() => setPrev(null), 1000);
+        timer.current = setTimeout(() => setPrev(null), 400);
         return n;
       });
-    }, 5200);
+    }, 3400);
     return () => {
       io.disconnect();
       clearInterval(id);
@@ -127,10 +129,6 @@ export function Showcase() {
     <div
       className="sp-work"
       ref={root}
-      onPointerEnter={() => (paused.current = true)}
-      onPointerLeave={() => (paused.current = false)}
-      onFocus={() => (paused.current = true)}
-      onBlur={() => (paused.current = false)}
     >
       <div className="sp-tabs" role="tablist" aria-label="SupplySync screens" onKeyDown={onKey}>
         <span className="sp-tabs-chip" aria-hidden style={{ width: chip.w, transform: `translateX(${chip.x}px)` }} />
