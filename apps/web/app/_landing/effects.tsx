@@ -23,10 +23,7 @@ export function Effects() {
       { rootMargin: "0px 0px -8% 0px", threshold: 0.12 },
     );
     els.forEach((e) => io.observe(e));
-    return () => {
-      io.disconnect();
-      document.documentElement.classList.remove("sp-js");
-    };
+    return () => io.disconnect();
   }, []);
   return null;
 }
