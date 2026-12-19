@@ -3,17 +3,26 @@
 import { Button } from "@/components/ds/button";
 import { Logo } from "@repo/ui/icon";
 import { Input } from "@/components/ds/input";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
-import { setSession } from "../../lib/session";
+import { getSession, setSession } from "../../lib/session";
 import { errMsg } from "../../lib/use-load";
 import { Notice } from "@/components/ds/notice";
 
 export default function Signup() {
+  const [checkingSession, setCheckingSession] = useState(true);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string>();
+
+  useEffect(() => {
+    if (getSession()?.token) {
+      location.replace("/dashboard");
+      return;
+    }
+    setCheckingSession(false);
+  }, []);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -25,6 +34,8 @@ export default function Signup() {
       setError(errMsg(err));
     }
   };
+
+  if (checkingSession) return null;
 
   return (
     <div className="grid min-h-screen place-items-center bg-background p-6">

@@ -55,12 +55,12 @@ async function findUserByEmail(email: string): Promise<DatabaseUser | null> {
   ).catch(() => ({ rows: [] }));
   const authUser = authResult.rows[0] as
     | {
-        id: string;
-        email: string;
-        encrypted_password: string | null;
-        raw_user_meta_data: Record<string, unknown>;
-        raw_app_meta_data: Record<string, unknown>;
-      }
+      id: string;
+      email: string;
+      encrypted_password: string | null;
+      raw_user_meta_data: Record<string, unknown>;
+      raw_app_meta_data: Record<string, unknown>;
+    }
     | undefined;
   if (authUser) {
     const metadata = {
@@ -154,11 +154,11 @@ async function findUserById(id: string): Promise<DatabaseUser | null> {
   ).catch(() => ({ rows: [] }));
   const authUser = authResult.rows[0] as
     | {
-        id: string;
-        email: string;
-        raw_user_meta_data: Record<string, unknown>;
-        raw_app_meta_data: Record<string, unknown>;
-      }
+      id: string;
+      email: string;
+      raw_user_meta_data: Record<string, unknown>;
+      raw_app_meta_data: Record<string, unknown>;
+    }
     | undefined;
   if (authUser) {
     const metadata = {
@@ -298,11 +298,11 @@ export async function verifyAccessToken(token: string): Promise<User | null> {
     const account = await findUserById(payload.sub);
     return account
       ? {
-          id: account.id,
-          name: account.name,
-          email: account.email,
-          role: account.role,
-        }
+        id: account.id,
+        name: account.name,
+        email: account.email,
+        role: account.role,
+      }
       : null;
   } catch {
     return null;
@@ -436,7 +436,10 @@ export async function handleLogin(
     return;
   }
   if (!account) {
-    sendUnauthorized(response);
+    sendJson(response, 403, {
+      code: "Invalid email or password",
+      message: "Please enter a valid email or password.",
+    });
     return;
   }
 
@@ -451,7 +454,10 @@ export async function handleLogin(
     }
   }
   if (!passwordMatches) {
-    sendUnauthorized(response);
+    sendJson(response, 403, {
+      code: "Invalid email or password",
+      message: "Please enter a valid email or password.",
+    });
     return;
   }
 

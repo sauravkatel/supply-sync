@@ -3,20 +3,29 @@
 import { Button } from "@/components/ds/button";
 import { Logo } from "@repo/ui/icon";
 import { Input } from "@/components/ds/input";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import { DEMO_ACCOUNTS } from "../../lib/mock";
-import { setSession } from "../../lib/session";
+import { getSession, setSession } from "../../lib/session";
 import { useCompany } from "../../lib/company";
 import { errMsg } from "../../lib/use-load";
 import { Notice } from "@/components/ds/notice";
 import { isRemoteApi } from "../../lib/api";
 
 export default function Login() {
+  const [checkingSession, setCheckingSession] = useState(true);
   const [email, setEmail] = useState("");
   const company = useCompany();
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string>();
+
+  useEffect(() => {
+    if (getSession()?.token) {
+      location.replace("/dashboard");
+      return;
+    }
+    setCheckingSession(false);
+  }, []);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -28,6 +37,8 @@ export default function Login() {
       setError(errMsg(err));
     }
   };
+
+  if (checkingSession) return null;
 
   return (
     <div className="grid min-h-screen place-items-center bg-background p-6">
