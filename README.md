@@ -59,6 +59,8 @@ The web client uses `http://localhost:8000/api/v1` by default, so start the API
 and then run `pnpm --filter web dev` to use database-backed login and signup.
 Set `NEXT_PUBLIC_API_URL` to another API base URL when needed. To use the
 built-in mock data instead, set `NEXT_PUBLIC_API_URL` to an empty string.
+Next.js development resources allow requests from any hostname. This is a
+development-server setting; the API's CORS policy is configured independently.
 
 The public `POST /api/v1/auth/register` endpoint creates a Warehouse Staff
 account and returns a bearer token. Public signup cannot assign Manager or Admin
