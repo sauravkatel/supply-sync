@@ -127,9 +127,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
               </div>
             </div>
           </div>
-          <div className="sp-work">
-            <Showcase />
-          </div>
+          <Showcase />
         </div>
 
         <section id="how-it-works" className="sp-sec">
