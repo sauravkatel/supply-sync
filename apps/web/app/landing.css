@@ -88,7 +88,6 @@ html { scroll-behavior: smooth; }
 .sp-nav a, .sp-nav button { color: #ffffffdb; transition: color 0.3s, background-color 0.3s, filter 0.3s; }
 .sp-nav a:focus-visible, .sp-nav button:focus-visible { outline: 2px solid #ffffffb3; outline-offset: 3px; }
 .sp-nav .sp-nav-logo { display: flex; align-items: center; gap: 7px; width: fit-content; font-size: 15.5px; font-weight: 600; letter-spacing: -0.03em; color: #fff; }
-.sp-nav-logo svg { color: var(--orange-hot); transition: color 0.3s; }
 .sp-nav-links { display: flex; gap: 24px; }
 .sp-nav-links a { position: relative; }
 .sp-nav-links a::after { content: ""; position: absolute; left: 0; right: 0; bottom: -5px; height: 1px; background: currentColor; transform: scaleX(0); transform-origin: 100%; transition: transform var(--t-out) var(--ease); }
@@ -115,7 +114,6 @@ html { scroll-behavior: smooth; }
 .sp-nav.on-light a:focus-visible, .sp-nav.on-light button:focus-visible { outline-color: var(--ink); }
 .sp-nav.on-light .sp-nav-links a:hover { color: var(--text); }
 .sp-nav.on-light .sp-nav-logo { color: var(--text); }
-.sp-nav.on-light .sp-nav-logo svg { color: var(--orange); }
 .sp-nav.on-light .sp-nav-cta { color: #fff; background: var(--ink); box-shadow: none; }
 .sp-nav.on-light .sp-nav-cta:hover { background: #33201a; }
 .sp-nav.on-light .sp-nav-menu { background: #140a050d; }
@@ -312,7 +310,6 @@ html { scroll-behavior: smooth; }
 .ss { display: grid; grid-template-columns: 224px 1fr; width: 1200px; height: 694px; font-size: 14px; letter-spacing: -0.005em; color: var(--ink); background: #fff; }
 .ss-side { display: flex; flex-direction: column; gap: 4px; padding: 20px 14px; background: #fbf7f2; border-right: 1px solid #140a050f; }
 .ss-logo { display: flex; align-items: center; gap: 8px; padding: 4px 8px 18px; font-size: 16px; font-weight: 600; letter-spacing: -0.03em; }
-.ss-logo svg { color: var(--orange); }
 .ss-nav { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; color: #1a0e08b8; border-radius: 10px; }
 .ss-nav.is-on { color: var(--ink); font-weight: 600; background: #ff5b1417; }
 .ss-nav.is-on svg { color: #c2410c; }
