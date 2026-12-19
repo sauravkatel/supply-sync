@@ -121,7 +121,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
                   </span>
                 ))}
               </h1>
-              <p>SupplySync tracks every stock movement, raises a reorder request when stock runs low and sends it to a manager for approval.</p>
+              <p>SupplySync tracks every stock movement, raises a reorder request when stock runs low and sends it to a manager for approval. An AI assistant answers stock questions and writes the daily briefing from live data.</p>
               <div className="sp-hero-actions">
                 <Link href="/signup" className="sp-btn sp-btn-light">
                   Get started <ArrowRight className="arrow" aria-hidden />
@@ -150,7 +150,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
                   <div className="sp-row"><span>Current stock</span><b className="hot">4</b></div>
                 </div>
               </Feature>
-              <Feature cls="flip is-dark" heading="Reorders without chasing" body="Low stock turns into a pending request on its own, and SupplySync will not raise a second one while an order is still open.">
+              <Feature cls="flip is-dark" heading="Reorders without chasing" body="Low stock turns into a pending request on its own, and SupplySync will not raise a second one while an order is still open. Ask the AI assistant what to reorder in plain words.">
                 <div className="sp-float">
                   <div className="sp-float-h">Reorder request <span className="sp-badge">Pending</span></div>
                   <div className="sp-row"><span>Stock</span><b className="hot">4</b></div>

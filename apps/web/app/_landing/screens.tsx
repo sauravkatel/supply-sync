@@ -2,7 +2,7 @@ import { Logo } from "@repo/ui/icon";
 import { ArrowsLeftRight as ArrowLeftRight, ClipboardText as ClipboardList, SquaresFour as LayoutDashboard, ChartLineUp, ListChecks, Package, Sparkle as Sparkles, Truck, UsersThree } from "@phosphor-icons/react/ssr";
 import type { ReactNode } from "react";
 
-/* Illustrative screens drawn in HTML at a fixed 1200 x 694 canvas. Sample data only. */
+/* Illustrative screens drawn in HTML at a fixed 1200 x 694 canvas. They mirror the real pages. */
 
 const nav = [
   { label: "Dashboard", Icon: LayoutDashboard },
@@ -16,7 +16,7 @@ const nav = [
   { label: "Audit log", Icon: ListChecks },
 ];
 
-function Shell({ active, title, sub, action, children }: { active: string; title: string; sub: string; action?: string; children: ReactNode }) {
+function Shell({ active, title, sub, children }: { active: string; title: string; sub: string; children: ReactNode }) {
   return (
     <div className="ss">
       <aside className="ss-side">
@@ -24,46 +24,64 @@ function Shell({ active, title, sub, action, children }: { active: string; title
         {nav.map(({ label, Icon }) => (
           <div key={label} className={label === active ? "ss-nav is-on" : "ss-nav"}><Icon size={16} />{label}</div>
         ))}
-        <div className="ss-user"><b>Mohan Manager</b><span>Manager</span></div>
+        <div className="ss-user"><i className="ss-av">MM</i><div><b>Mohan Manager</b><span>Manager</span></div></div>
       </aside>
       <section className="ss-main">
         <header className="ss-head">
           <div><h4>{title}</h4><p>{sub}</p></div>
-          {action ? <span className="ss-btn">{action}</span> : null}
+          <span className="ss-btn">+ New order</span>
         </header>
         {children}
-        <span className="ss-sample">Sample data</span>
       </section>
     </div>
   );
 }
 
-const bars = [38, 52, 44, 61, 35, 70, 48, 56, 42, 66, 58, 74, 50, 83];
+const inBars = [40, 22, 0, 55, 18, 0, 34, 62, 12, 0, 48, 26, 0, 30];
+const outBars = [28, 35, 20, 42, 30, 25, 38, 44, 33, 29, 52, 36, 31, 58];
 
 export function DashboardScreen() {
   const stats = [
-    ["Products", "42", "in the catalogue"],
-    ["Low stock", "3", "at or below minimum"],
-    ["Open orders", "5", "pending or approved"],
-    ["Awaiting approval", "2", "automatic requests"],
-  ];
+    ["Inventory value", "Rs 1,146,475", "Across 12 products", false],
+    ["Low-stock products", "2", "Need attention", true],
+    ["Pending approvals", "1", "Waiting on a manager", false],
+    ["Delivery shortfalls", "1", "Received less than ordered", true],
+  ] as const;
+  const recent = [
+    ["Dec 19, 4:36 PM", "Wheat flour", "OUT", 61, "Sita Staff"],
+    ["Dec 19, 4:32 PM", "Packaging film", "OUT", 2, "Sita Staff"],
+    ["Dec 19, 4:04 PM", "Milk powder", "OUT", 1, "Sita Staff"],
+    ["Dec 19, 12:57 PM", "Palm oil", "OUT", 3, "Sita Staff"],
+    ["Dec 19, 11:25 AM", "Salt", "OUT", 20, "Sita Staff"],
+  ] as const;
   return (
-    <Shell active="Dashboard" title="Good morning, Mohan." sub="Here's what's happening across your supply chain today." action="+ New order">
+    <Shell active="Dashboard" title="Good afternoon, Mohan Manager." sub="Here's what's happening across your supply chain today.">
       <div className="ss-stats">
-        {stats.map(([k, v, s], i) => (
-          <div key={k} className={i === 1 ? "ss-card ss-stat is-hot" : "ss-card ss-stat"}><span>{k}</span><b>{v}</b><small>{s}</small></div>
+        {stats.map(([k, v, s, hot]) => (
+          <div key={k} className={hot ? "ss-card ss-stat is-hot" : "ss-card ss-stat"}><span>{k}</span><b>{v}</b><small>{s}</small></div>
         ))}
       </div>
-      <div className="ss-split">
-        <div className="ss-card ss-chart">
-          <span className="ss-cap">Stock movements · last 14 days</span>
-          <div className="ss-bars">{bars.map((h, i) => <i key={i} style={{ height: `${h}%` }} className={i > 10 ? "is-hot" : ""} />)}</div>
+      <div className="ss-card">
+        <div className="ss-toolbar">
+          <span className="ss-cap">Stock movement · units received and used per day</span>
+          <span className="ss-acts"><b>7D</b><b className="is-on">14D</b></span>
         </div>
-        <div className="ss-card ss-list">
-          <span className="ss-cap">Needs attention</span>
-          {[["Espresso beans 1 kg", "4 left", "Pending"], ["Paper cups 12 oz", "120 left", "Pending"], ["Oat milk 1 L", "18 left", "Approved"]].map(([n, s, st]) => (
-            <div key={n} className="ss-li"><span>{n}<small>{s}</small></span><em className={st === "Approved" ? "ss-pill ok" : "ss-pill"}>{st}</em></div>
+        <div className="ss-bars is-short">
+          {inBars.map((h, i) => <div key={i} className="ss-pair"><i style={{ height: `${h}%` }} /><i style={{ height: `${outBars[i]}%` }} className="is-hot" /></div>)}
+        </div>
+        <div className="ss-legend"><span><i />Stock in</span><span><i className="is-hot" />Stock out</span></div>
+      </div>
+      <div className="ss-split is-dash">
+        <div className="ss-card ss-table">
+          <div className="ss-toolbar"><span className="ss-cap ss-cap-pad">Recent stock movements</span><small className="ss-more">View all →</small></div>
+          <div className="ss-tr ss-th ss-cols-mov"><span>When</span><span>Product</span><span>Type</span><span>Qty</span><span>By</span></div>
+          {recent.map(([w, n, t, q, u]) => (
+            <div key={w} className="ss-tr ss-cols-mov"><span>{w}</span><span>{n}</span><span><em className="ss-pill">{t}</em></span><span>{q}</span><span>{u}</span></div>
           ))}
+        </div>
+        <div className="ss-card">
+          <div className="ss-toolbar"><span className="ss-cap">Business summary</span><span className="ss-btn">Generate</span></div>
+          <p className="ss-note">Generate a briefing built from live data.</p>
         </div>
       </div>
     </Shell>
@@ -72,22 +90,25 @@ export function DashboardScreen() {
 
 export function ProductsScreen() {
   const rows = [
-    ["Espresso beans 1 kg", "BEAN-1KG", "bag", 4, 10, 40, "North Ridge Roasters"],
-    ["Paper cups 12 oz", "CUP-12", "sleeve", 120, 200, 1000, "Pack & Co"],
-    ["Oat milk 1 L", "MILK-OAT", "carton", 18, 24, 96, "Green Valley"],
-    ["Cane sugar 5 kg", "SUG-5KG", "bag", 36, 12, 48, "Green Valley"],
-    ["Filter papers", "FLT-V60", "box", 22, 10, 60, "Pack & Co"],
-    ["Cleaning tablets", "CLN-TAB", "tub", 9, 4, 20, "Bright Supply"],
-    ["Vanilla syrup 750 ml", "SYR-VAN", "bottle", 15, 6, 36, "Sweet House"],
+    ["Baking powder", "BKP-5", "5kg tub", 20, 8, 30, "Koshi Traders", "Rs 1,900"],
+    ["Cocoa powder", "COC-10", "10kg bag", 5, 5, 20, "Himal Foods", "Rs 9,800"],
+    ["Milk powder", "MLK-25", "25kg bag", 17, 6, 24, "Dairy Dhankuta", "Rs 14,500"],
+    ["Palm oil", "OIL-20", "20L drum", 51, 15, 60, "Everest Oils", "Rs 4,800"],
+    ["Salt", "SLT-1", "1kg pack", 189, 100, 400, "Himal Salt", "Rs 25"],
+    ["Wheat flour", "FLR-50", "50kg bag", 28, 30, 120, "Biratnagar Mills", "Rs 2,400"],
   ] as const;
   return (
-    <Shell active="Products" title="Products" sub="Current stock is calculated from movements." action="+ New product">
+    <Shell active="Products" title="Products" sub="Stock is calculated from movements, never edited.">
+      <div className="ss-toolbar">
+        <span className="ss-cap">12 products</span>
+        <span className="ss-btn ghost">Draft orders</span><span className="ss-btn ghost">Needs reorder</span><span className="ss-btn ghost">Export CSV</span><span className="ss-btn">Add product</span>
+      </div>
       <div className="ss-card ss-table">
-        <div className="ss-tr ss-th ss-cols-prod"><span>Product</span><span>Unit</span><span>Stock</span><span>Min</span><span>Target</span><span>Supplier</span></div>
-        {rows.map(([n, sku, u, s, m, t, sup]) => (
+        <div className="ss-tr ss-th ss-cols-prod"><span>Product</span><span>Unit</span><span>In stock</span><span>Min</span><span>Target</span><span>Supplier</span><span>Unit cost</span></div>
+        {rows.map(([n, sku, u, s, m, t, sup, c]) => (
           <div key={sku} className="ss-tr ss-cols-prod">
             <span className="ss-name">{n}<small>{sku}</small></span><span>{u}</span>
-            <span className={s <= m ? "ss-num is-low" : "ss-num"}>{s}</span><span className="ss-num">{m}</span><span className="ss-num">{t}</span><span>{sup}</span>
+            <span className={s <= m ? "ss-num is-low" : "ss-num"}>{s}</span><span className="ss-num">{m}</span><span className="ss-num">{t}</span><span>{sup}</span><span className="ss-num">{c}</span>
           </div>
         ))}
       </div>
@@ -97,69 +118,69 @@ export function ProductsScreen() {
 
 export function OrdersScreen() {
   const rows = [
-    ["ORD-1042", "Espresso beans 1 kg", "36", "Pending", true],
-    ["ORD-1041", "Paper cups 12 oz", "880", "Pending", true],
-    ["ORD-1039", "Oat milk 1 L", "78", "Approved", true],
-    ["ORD-1036", "Cane sugar 5 kg", "24", "Received", false],
-    ["ORD-1034", "Filter papers", "40", "Partially received", false],
-    ["ORD-1031", "Vanilla syrup 750 ml", "24", "Rejected", false],
+    ["Wheat flour", "Biratnagar Mills", "90", "—", "Pending", "Auto", "System", "Dec 19, 4:36 PM", true],
+    ["Cocoa powder", "Himal Foods", "15", "—", "Pending", "", "Sita Staff", "Dec 19, 11:40 AM", true],
+    ["Palm oil", "Everest Oils", "40", "—", "Rejected", "Enough stock for now", "Sita Staff", "Dec 11, 5:36 PM", false],
+    ["Salt", "Himal Salt", "300", "240", "Partially Received", "Short 60", "System", "Dec 7, 5:36 PM", false],
+    ["Sugar", "Koshi Traders", "75", "75", "Received", "", "Sita Staff", "Nov 29, 5:36 PM", false],
   ] as const;
   return (
-    <Shell active="Orders" title="Orders" sub="Automatic requests are marked so nothing slips through." action="+ New order">
-      <div className="ss-split ss-split-orders">
-        <div className="ss-card ss-table">
-          <div className="ss-tr ss-th ss-cols-ord"><span>Order</span><span>Product</span><span>Qty</span><span>Status</span></div>
-          {rows.map(([id, n, q, st, auto]) => (
-            <div key={id} className="ss-tr ss-cols-ord">
-              <span className="ss-name">{id}{auto ? <small>Auto-generated</small> : null}</span><span>{n}</span><span className="ss-num">{q}</span>
-              <span><em className={st === "Received" || st === "Approved" ? "ss-pill ok" : st === "Rejected" ? "ss-pill no" : "ss-pill"}>{st}</em></span>
-            </div>
-          ))}
-        </div>
-        <div className="ss-card ss-detail">
-          <span className="ss-cap">ORD-1042</span>
-          <h5>Espresso beans 1 kg</h5>
-          <p>Stock 4, minimum 10. Suggested 36 = target 40 − stock 4.</p>
-          <div className="ss-actions"><span className="ss-btn">Approve</span><span className="ss-btn ghost">Reject</span></div>
-        </div>
+    <Shell active="Orders" title="Orders" sub="Pending, approve, order, receive. Short deliveries are flagged.">
+      <div className="ss-toolbar">
+        <span className="ss-btn ghost">All orders</span><span className="ss-btn">New reorder request</span>
+      </div>
+      <div className="ss-card ss-table">
+        <div className="ss-tr ss-th ss-cols-ord"><span>Product</span><span>Ordered</span><span>Received</span><span>Status</span><span>Created</span><span /></div>
+        {rows.map(([n, sup, q, r, st, note, by, at, open]) => (
+          <div key={n} className="ss-tr ss-cols-ord">
+            <span className="ss-name">{n}<small>{sup}</small></span><span className="ss-num">{q}</span><span className="ss-num">{r}</span>
+            <span><em className={st === "Received" ? "ss-pill ok" : st === "Rejected" ? "ss-pill no" : "ss-pill"}>{st}</em>{note ? <small className="ss-note">{note}</small> : null}</span>
+            <span className="ss-name">{by}<small>{at}</small></span>
+            <span className="ss-acts">{open ? <><b>Approve</b><b>Reject</b><b>Cancel</b></> : null}</span>
+          </div>
+        ))}
       </div>
     </Shell>
   );
 }
 
 export function AssistantScreen() {
+  const ask = [
+    ["Which products are below minimum stock?", "Spot what needs restocking"],
+    ["What orders are waiting for approval?", "Pending reorder requests"],
+    ["Which products have the highest stock movement?", "Your fastest movers"],
+    ["Show recent delivery shortfalls.", "Short or missing deliveries"],
+  ] as const;
   return (
-    <Shell active="AI assistant" title="AI assistant" sub="Ask about stock levels and orders.">
-      <div className="ss-chat">
-        <div className="ss-msg me">Which products are below their minimum right now?</div>
-        <div className="ss-msg bot">
-          Three products are at or below minimum:
-          <ul><li>Espresso beans 1 kg: 4 left, minimum 10</li><li>Paper cups 12 oz: 120 left, minimum 200</li><li>Oat milk 1 L: 18 left, minimum 24</li></ul>
-          Two have pending automatic orders waiting for approval.
+    <Shell active="AI assistant" title="AI assistant" sub="Answers come from live inventory data.">
+      <div className="ss-ask">
+        <h5>What do you want to know about your stock?</h5>
+        <p>Pick a question or type your own below.</p>
+        <div className="ss-sugs">
+          {ask.map(([q, s]) => <div key={q} className="ss-card ss-sug">{q}<small>{s}</small></div>)}
         </div>
-        <div className="ss-msg me">Show me the pending ones.</div>
-        <div className="ss-msg bot">ORD-1042 (36 units) and ORD-1041 (880 units). Both were created automatically after a stock out.</div>
-        <div className="ss-input">Ask anything about your stock…</div>
       </div>
+      <div className="ss-input">Ask anything about your stock…<i>↑</i></div>
     </Shell>
   );
 }
 
 export function AuditScreen() {
   const rows = [
-    ["09:42", "Mohan Manager", "Approved ORD-1039 (Oat milk 1 L, 78)"],
-    ["09:15", "System", "Created ORD-1042 for Espresso beans 1 kg after stock out"],
-    ["08:58", "Sita Staff", "Recorded sale of 6 × Espresso beans 1 kg"],
-    ["08:31", "Mohan Manager", "Changed minimum stock of Paper cups 12 oz to 200"],
-    ["Yesterday", "Sita Staff", "Received ORD-1034: 22 of 40 filter papers"],
-    ["Yesterday", "Mohan Manager", "Rejected ORD-1031 (Vanilla syrup 750 ml)"],
+    ["Dec 19, 4:36 PM", "Sita Staff", "Warehouse Staff", "Recorded stock movement"],
+    ["Dec 19, 3:12 PM", "Mohan Manager", "Manager", "Order approve"],
+    ["Dec 19, 11:40 AM", "Sita Staff", "Warehouse Staff", "Created order"],
+    ["Dec 18, 4:05 PM", "Mohan Manager", "Manager", "Updated product"],
+    ["Dec 18, 10:20 AM", "Asha Admin", "Admin", "Created product"],
+    ["Dec 17, 2:48 PM", "Mohan Manager", "Manager", "Order reject"],
   ] as const;
   return (
     <Shell active="Audit log" title="Audit log" sub="Who changed what, newest first.">
       <div className="ss-card ss-table">
-        <div className="ss-tr ss-th ss-cols-aud"><span>When</span><span>User</span><span>Action</span></div>
-        {rows.map(([t, u, a]) => (
-          <div key={t + a} className="ss-tr ss-cols-aud"><span className="ss-num">{t}</span><span className="ss-name">{u}</span><span>{a}</span></div>
+        <span className="ss-cap ss-cap-pad">{rows.length} entries</span>
+        <div className="ss-tr ss-th ss-cols-aud"><span>When</span><span>User</span><span>Position</span><span>Action</span></div>
+        {rows.map(([t, u, r, a]) => (
+          <div key={t} className="ss-tr ss-cols-aud"><span className="ss-num">{t}</span><span className="ss-name">{u}</span><span><em className="ss-pill info">{r}</em></span><span>{a}</span></div>
         ))}
       </div>
     </Shell>

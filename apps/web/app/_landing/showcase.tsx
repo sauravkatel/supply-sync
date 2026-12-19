@@ -37,7 +37,7 @@ export function Showcase() {
       setDir(i > cur || (cur === tabs.length - 1 && i === 0) ? "next" : "back");
       setTurned(true);
       clearTimeout(timer.current);
-      timer.current = setTimeout(() => setPrev(null), 400);
+      timer.current = setTimeout(() => setPrev(null), 560);
       return i;
     });
   }, []);
@@ -107,7 +107,7 @@ export function Showcase() {
         setDir("next");
         setTurned(true);
         clearTimeout(timer.current);
-        timer.current = setTimeout(() => setPrev(null), 400);
+        timer.current = setTimeout(() => setPrev(null), 560);
         return n;
       });
     }, 3400);

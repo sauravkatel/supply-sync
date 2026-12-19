@@ -177,6 +177,8 @@ export interface AiChatResponse {
 
 export interface BusinessSummary {
   summary: string;
+  /** "ai" when the model wrote it, "fallback" when it was assembled from the data alone. */
+  source?: "ai" | "fallback";
   low_stock_products: Product[];
   pending_orders: Order[];
   recent_shortfalls: Shortfall[];
@@ -215,3 +217,10 @@ export interface AdminOverview {
   delivery_shortfalls: number;
   total_inventory_value: number;
 }
+
+/** The demo business SupplySync is set up for. */
+export const COMPANY = {
+  name: "Morang Bakery Pvt. Ltd.",
+  short: "Morang Bakery",
+  location: "Biratnagar, Koshi",
+} as const;

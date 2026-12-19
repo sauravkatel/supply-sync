@@ -6,7 +6,7 @@ import { Button } from "@/components/ds/button";
 import { Card } from "@/components/ds/card";
 import { DataTable, type Column } from "@/components/ds/data-table";
 import { Input, Select } from "@/components/ds/input";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { LoadError } from "../../components/load-error";
 import { Screen } from "../../components/screen";
@@ -23,6 +23,16 @@ function Body({ user }: { user: User }) {
   const products = useLoad(api.products);
   const [panel, setPanel] = useState<Panel>();
   const [creating, setCreating] = useState(false);
+  useEffect(() => {
+    const open = () => {
+      if (location.hash !== "#new") return;
+      history.replaceState(null, "", location.pathname);
+      setCreating(true);
+    };
+    open();
+    addEventListener("hashchange", open);
+    return () => removeEventListener("hashchange", open);
+  }, []);
   const [msg, setMsg] = useState<{ text: string; bad?: boolean }>();
   const isMgr = MGR.includes(user.role);
 

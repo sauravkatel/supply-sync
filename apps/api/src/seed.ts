@@ -75,7 +75,7 @@ async function insertRows(
 ): Promise<void> {
   if (rows.length === 0) return;
   const values = rows.flat();
-  const placeholders = rows.map((row, rowIndex) => {
+  const placeholders = rows.map((_, rowIndex) => {
     const first = rowIndex * columns.length;
     return `(${columns.map((_, columnIndex) => `$${first + columnIndex + 1}`).join(", ")})`;
   });

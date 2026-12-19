@@ -1,7 +1,7 @@
 import type { OrderStatus } from "@repo/api-contract";
 import type { Tone } from "@/components/ds/badge";
 
-export const money = (n: number) => `Rs ${Math.round(n).toLocaleString("en-US")}`;
+export const money = (n: number) => `Rs ${n.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;
 export const when = (iso: string) => {
   const d = new Date(iso);
   const sameYear = d.getFullYear() === new Date().getFullYear();

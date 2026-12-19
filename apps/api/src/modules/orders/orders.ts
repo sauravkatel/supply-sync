@@ -271,9 +271,10 @@ export async function handleCreateOrder(
   if (
     typeof input.quantity !== "number" ||
     !Number.isSafeInteger(input.quantity) ||
-    input.quantity < 1
+    input.quantity < 1 ||
+    input.quantity > 1_000_000
   ) {
-    fields.quantity = "Quantity must be an integer greater than or equal to 1.";
+    fields.quantity = "Quantity must be an integer between 1 and 1,000,000.";
   }
   for (const key of Object.keys(input)) {
     if (key !== "product_id" && key !== "quantity") {

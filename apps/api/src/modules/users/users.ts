@@ -274,6 +274,8 @@ export async function handleCreateUser(
   }
   if (typeof input.password !== "string" || input.password.length === 0) {
     fields.password = "Password is required.";
+  } else if (input.password.length < 12 || input.password.length > 128) {
+    fields.password = "Password must contain between 12 and 128 characters.";
   }
   if (typeof input.role !== "string" || !roles.includes(input.role as Role)) {
     fields.role = "A valid user role is required.";

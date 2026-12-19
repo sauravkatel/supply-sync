@@ -9,6 +9,7 @@ import { DEMO_ACCOUNTS } from "../../lib/mock";
 import { setSession } from "../../lib/session";
 import { errMsg } from "../../lib/use-load";
 import { Notice } from "@/components/ds/notice";
+import { COMPANY } from "@repo/api-contract";
 
 export default function Login() {
   const [email, setEmail] = useState("");
@@ -32,6 +33,7 @@ export default function Login() {
         <div className="flex flex-col items-center gap-6">
           <Logo size={52} />
           <h1 className="text-xl font-semibold tracking-tight">Sign in to SupplySync</h1>
+          <p className="text-sm text-muted-foreground">{COMPANY.name}</p>
         </div>
         <form onSubmit={submit} className="flex w-full flex-col gap-6">
           <div className="flex flex-col gap-4">

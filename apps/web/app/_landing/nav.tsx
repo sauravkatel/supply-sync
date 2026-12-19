@@ -19,7 +19,6 @@ export function Nav() {
   useEffect(() => {
     let last = window.scrollY;
     let raf = 0;
-    const hero = document.querySelector<HTMLElement>(".sp-hero-top");
     const run = () => {
       raf = 0;
       const y = window.scrollY;

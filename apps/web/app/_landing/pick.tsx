@@ -37,9 +37,24 @@ export function Flip({ items }: { items: { q: string; a: string }[] }) {
   return (
     <div className="sp-flips">
       {items.map((f, n) => (
-        <button key={f.q} type="button" className="sp-flip" data-on={open === n} aria-pressed={open === n} onClick={() => setOpen(open === n ? null : n)}>
-          <span className="f"><b>{f.q}</b><small>Tap for the answer</small></span>
-          <span className="b">{f.a}</span>
+        <button
+          key={f.q}
+          type="button"
+          className="sp-flip"
+          data-on={open === n}
+          aria-label={f.q}
+          aria-expanded={open === n}
+          aria-describedby={`faq-a-${n}`}
+          onClick={() => setOpen(open === n ? null : n)}
+        >
+          <span className="f" aria-hidden>
+            <span className="top"><i className="num">{String(n + 1).padStart(2, "0")}</i><i className="x">+</i></span>
+            <b>{f.q}</b>
+          </span>
+          <span className="b" id={`faq-a-${n}`} aria-hidden={open !== n}>
+            <span className="top"><i className="num">Answer</i><i className="x">×</i></span>
+            {f.a}
+          </span>
         </button>
       ))}
     </div>

@@ -97,3 +97,7 @@ existing seeded records when run again, and is disabled when
 (`DemoSeedAdmin!2026`), `seed-manager@supply-sync.local`
 (`DemoSeedManager!2026`), and `seed-staff@supply-sync.local`
 (`DemoSeedStaff!2026`).
+
+## AI assistant
+
+`POST /ai/chat` and `GET /ai/summary` call Gemini. Set `GEMINI_API_KEY` in `.env` (optional: `GEMINI_MODEL`, default `gemini-2.5-flash`; `COMPANY_NAME`). Without a key both return 503 `ai_not_configured`.

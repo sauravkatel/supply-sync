@@ -169,7 +169,7 @@ function summary(db: DB): BusinessSummary {
     short.length ? `Latest shortfall: ${short[0]?.product_name}, ${short[0]?.shortfall_quantity} short.` : "No delivery shortfalls.",
     top.length ? `Top mover this month: ${top[0]?.product_name}.` : "",
   ].join(" ");
-  return { summary: text.trim(), low_stock_products: low, pending_orders: pend, recent_shortfalls: short, top_moving_products: top };
+  return { source: "fallback", summary: text.trim(), low_stock_products: low, pending_orders: pend, recent_shortfalls: short, top_moving_products: top };
 }
 
 function chat(db: DB, message: string): AiChatResponse {

@@ -20,6 +20,7 @@ import {
   handleListAdminUsers,
   handleUpdateAdminUser,
 } from "./modules/administration/management.js";
+import { handleAiChat, handleAiSummary } from "./modules/ai/ai.js";
 import { aiRoutes } from "./modules/ai/routes.js";
 import { authRoutes } from "./modules/auth/routes.js";
 import { dashboardRoutes } from "./modules/dashboard/routes.js";
@@ -251,6 +252,16 @@ async function handleRequest(
 
   if (route.operationId === "getHealth") {
     await handleGetHealth(response);
+    return;
+  }
+
+  if (route.operationId === "chatWithInventoryAssistant") {
+    await handleAiChat(request, response);
+    return;
+  }
+
+  if (route.operationId === "getAISummary") {
+    await handleAiSummary(response);
     return;
   }
 

@@ -299,11 +299,12 @@ export async function handleCreateStockMovement(
     typeof input.quantity !== "number" ||
     !Number.isSafeInteger(input.quantity) ||
     input.quantity === 0 ||
+    Math.abs(input.quantity) > 1_000_000 ||
     ((input.movement_type === "IN" || input.movement_type === "OUT") &&
       input.quantity < 0)
   ) {
     fields.quantity =
-      "Quantity must be a nonzero integer; IN and OUT quantities must be positive.";
+      "Quantity must be a nonzero integer up to 1,000,000; IN and OUT quantities must be positive.";
   }
   if (
     input.note !== undefined &&

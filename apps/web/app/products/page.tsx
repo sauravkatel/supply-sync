@@ -51,8 +51,9 @@ function Body({ user }: { user: User }) {
 
   const rows = (data?.items ?? []).filter((p) => !low || p.current_stock <= p.minimum_stock);
   const draft = async () => {
-    const need = (data?.items ?? []).filter((p) => p.current_stock <= p.minimum_stock && p.target_stock > p.current_stock);
     try {
+      const open = new Set((await api.orders()).items.filter((o) => ["Pending", "Approved", "Ordered"].includes(o.status)).map((o) => o.product_id));
+      const need = (data?.items ?? []).filter((p) => p.current_stock <= p.minimum_stock && p.target_stock > p.current_stock && !open.has(p.id));
       await Promise.all(need.map((p) => api.createOrder({ product_id: p.id, quantity: p.target_stock - p.current_stock })));
       setDrafted(need.length ? `Drafted ${need.length} order${need.length > 1 ? "s" : ""} up to target stock. See Orders.` : "Nothing needs reordering.");
     } catch (x) {
