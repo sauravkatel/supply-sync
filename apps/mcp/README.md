@@ -1,7 +1,5 @@
 # SupplySync MCP server
 
-The MCP server exposes SupplySync through Streamable HTTP only. It signs into the API using one server-side account, so that account's role decides what it can read.
-
 Read tools: `whoami`, `list_products`, `get_stock`, `list_low_stock`, `get_pending_orders`, `list_orders`, `get_order`, `query_movements`, `get_top_moving_products`, `get_shortfalls`, `get_dashboard`, `get_business_summary`, `get_admin_overview` (Admin).
 
 The MCP server does not call the API's `/ai/chat` or `/ai/summary` routes. `get_business_summary` returns a small, allowlisted set of live inventory facts for the connected AI agent to summarize. List tools return at most 50 items by default, with a maximum of 100.
@@ -16,24 +14,29 @@ Products can be given by name, SKU or id.
 
 ## Run
 
-Start the API, then start the MCP server:
+Run a separate local MCP process for each user. Add that user's credentials to
+the repository-root `.env` file:
+
+```env
+SUPPLY_SYNC_API_URL=https://your-app-domain.vercel.app/api/v1
+SUPPLY_SYNC_EMAIL=you@example.com
+SUPPLY_SYNC_PASSWORD=your-password
+```
+
+The MCP server loads the root `.env`, calls the API's `/auth/login`, and keeps
+the returned bearer token in its own process. It sends that token with every
+API request and logs in again if the API rejects an expired token. The
+password stays in the user's local `.env`, is sent only to the API's login
+route, and is never sent to MCP clients or included in tool requests. Do not
+share one MCP process between users.
+
+Start the personal MCP server:
 
 ```sh
 pnpm --filter mcp start
 ```
 
-It listens on `MCP_PORT`, then `PORT`, then `8001`, and serves the internal HTTP endpoint at `/mcp`. For local testing, use `http://localhost:8001/mcp`.
-
-Configure these environment variables on the MCP server:
-
-- `SUPPLY_SYNC_API_URL` (defaults to `http://localhost:8000/api/v1`)
-- `SUPPLY_SYNC_EMAIL`
-- `SUPPLY_SYNC_PASSWORD`
-- `SUPPLY_SYNC_MCP_TOKEN` (a separate random token of at least 32 bytes; generate with `openssl rand -hex 32`)
-- `SUPPLY_SYNC_ALLOW_WRITES=1` (optional; enables write tools)
-
-Never use or expose a SupplySync API bearer token as the MCP token. The API login credentials and bearer token stay on the MCP server.
-
-## HTTPS deployment
-
-Vercel handles public HTTPS. Configure Vercel routing to forward `https://<your-domain>/mcp` to this server's internal HTTP `/mcp` endpoint; this repository does not include that deployment-specific route. Give MCP clients the public HTTPS URL and the separate `SUPPLY_SYNC_MCP_TOKEN`; do not expose the internal listener directly. Set `NEXT_PUBLIC_MCP_URL` to the public HTTPS URL for the in-app connection dialog.
+It listens on `127.0.0.1` at `MCP_PORT`, then `PORT`, then `8001`. Configure
+your local MCP client to connect to `http://localhost:8001/mcp`. The MCP
+endpoint is not deployed publicly; each user's local process uses their own
+SupplySync account.

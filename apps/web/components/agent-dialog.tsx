@@ -42,7 +42,7 @@ export function AgentDialog() {
         </DialogHeader>
         <Field label="MCP URL" text={MCP} />
         <p className="text-sm text-muted-foreground">
-          Ask your administrator for the separate MCP access key. Do not give your SupplySync API bearer token to an AI agent. MCP returns limited inventory details, so only connect trusted agents.
+          This MCP server runs locally on your device. Configure your personal MCP process with your SupplySync login; it signs in to the API and keeps your bearer token on your device. Do not share your password or token with an agent. MCP returns limited inventory details, so only connect trusted agents.
         </p>
       </DialogContent>
     </Dialog>

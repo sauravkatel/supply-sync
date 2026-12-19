@@ -1,30 +1,31 @@
 import type { LoginResponse, PaginatedResponse } from "@repo/api-contract";
 
-const BASE = process.env.SUPPLY_SYNC_API_URL ?? "http://localhost:8000/api/v1";
-let token: string | undefined;
+const apiBase = () =>
+  process.env.SUPPLY_SYNC_API_URL ?? "http://localhost:8000/api/v1";
+let accessToken: string | undefined;
 
 async function login(): Promise<void> {
   const email = process.env.SUPPLY_SYNC_EMAIL;
   const password = process.env.SUPPLY_SYNC_PASSWORD;
   if (!email || !password) throw new Error("SUPPLY_SYNC_EMAIL and SUPPLY_SYNC_PASSWORD are required");
-  const res = await fetch(`${BASE}/auth/login`, {
+  const res = await fetch(`${apiBase()}/auth/login`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ email, password }),
   });
   if (!res.ok) throw new Error(`login failed (${res.status})`);
-  token = ((await res.json()) as LoginResponse).access_token;
+  accessToken = ((await res.json()) as LoginResponse).access_token;
 }
 
 export async function api<T>(path: string, body?: unknown, retry = true): Promise<T> {
-  if (!token) await login();
-  const res = await fetch(BASE + path, {
+  if (!accessToken) await login();
+  const res = await fetch(apiBase() + path, {
     method: body === undefined ? "GET" : "POST",
-    headers: { authorization: `Bearer ${token}`, ...(body === undefined ? {} : { "content-type": "application/json" }) },
+    headers: { authorization: `Bearer ${accessToken}`, ...(body === undefined ? {} : { "content-type": "application/json" }) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (res.status === 401 && retry) {
-    token = undefined;
+    accessToken = undefined;
     await login();
     return api<T>(path, body, false);
   }

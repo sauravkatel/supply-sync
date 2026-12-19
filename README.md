@@ -16,8 +16,9 @@ project database or the local Docker database. To connect to Supabase, copy
 `.env.example` to `.env`, set `SUPABASE_DB_URL` to the database connection
 string from your Supabase project's **Connect** dialog, and run
 `database/init.sql` in the Supabase SQL Editor to create the required tables.
-If your network does not support IPv6, choose **Session pooler** in the Connect
-dialog; Supabase's direct database endpoint requires IPv6 unless the project
+For Vercel serverless functions, choose **Shared pooler, Transaction mode** in
+the Connect dialog. Persistent backends can use the direct connection or
+**Session pooler**; Supabase's direct endpoint requires IPv6 unless the project
 has the IPv4 add-on. `SUPABASE_DB_URL` takes precedence over `POSTGRES_URL`.
 
 For local development, leave `SUPABASE_DB_URL` empty and start the local
@@ -118,3 +119,36 @@ and records are for development and testing only.
 ## AI assistant
 
 `POST /ai/chat` and `GET /ai/summary` call Gemini. Set `GEMINI_API_KEY` in `.env` (optional: `GEMINI_MODEL`, default `gemini-2.5-flash`). Without a key both return 503 `ai_not_configured`.
+
+## Vercel deployment
+
+Deploy the frontend and API as separate Vercel projects from this monorepo.
+The MCP server is a personal, local process run separately by each user; do
+not deploy it as a shared Vercel endpoint.
+
+| Project | Root Directory | Public path |
+| --- | --- | --- |
+| Frontend | `apps/web` | `/` |
+| API | `apps/api` | `/api/v1/*` |
+
+Use the detected Next.js framework for the frontend and the Other framework
+setting for the API project. Deploy the API first, then set the frontend
+project's environment variables and redeploy it so its API rewrite is built
+with the deployment origin:
+
+- `SUPPLY_SYNC_API_ORIGIN`: API project's deployment origin, such as
+  `https://supply-sync-api.vercel.app` (origin only, no path)
+- `NEXT_PUBLIC_API_URL=/api/v1`
+
+The frontend proxies API traffic through the same public domain. Set the API
+project's `SUPABASE_DB_URL` or `POSTGRES_URL`, `JWT_SECRET`, and any optional
+AI or initial-admin variables there. For Supabase, use the shared pooler
+transaction-mode connection string for Vercel's serverless functions.
+
+Each user configures their personal MCP process with `SUPPLY_SYNC_API_URL`
+pointing to the public frontend's `/api/v1` path and their own
+`SUPPLY_SYNC_EMAIL` and `SUPPLY_SYNC_PASSWORD`. The MCP server signs in via
+`/auth/login`, keeps that user's API token in its local process, and sends it
+as a bearer token on API calls. MCP credentials belong only in the user's
+local `.env`; do not put them in `NEXT_PUBLIC_` variables or shared Vercel
+settings.

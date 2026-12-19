@@ -66,6 +66,9 @@ importers:
       '@repo/api-contract':
         specifier: workspace:*
         version: link:../../packages/api-contract
+      dotenv:
+        specifier: ^18.0.10
+        version: 18.0.10
       zod:
         specifier: ^4.6.7
         version: 4.6.7

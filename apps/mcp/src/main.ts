@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { timingSafeEqual } from "node:crypto";
-import { createServer } from "node:http";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { resolve } from "node:path";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type {
   AdminOverview,
@@ -13,8 +13,11 @@ import type {
   StockMovementResult,
   User,
 } from "@repo/api-contract";
+import dotenv from "dotenv";
 import { z } from "zod";
 import { all, api } from "./api.js";
+
+dotenv.config({ path: resolve(process.cwd(), "../../.env") });
 
 const STATUS = ["Pending", "Approved", "Ordered", "Received", "Partially Received", "Rejected", "Cancelled"] as const;
 const OPEN = ["Pending", "Approved", "Ordered"];
@@ -274,36 +277,13 @@ if (writes) {
 return server;
 }
 
-const port = Number(process.env.MCP_PORT ?? process.env.PORT ?? 8001);
-if (!Number.isInteger(port) || port < 1 || port > 65_535) {
-  throw new Error("MCP_PORT must be an integer between 1 and 65535");
-}
-
-createServer((req, res) => {
+export function handleMcpRequest(
+  req: IncomingMessage,
+  res: ServerResponse,
+): void {
   const url = new URL(req.url ?? "/", "http://x");
   if (url.pathname !== "/mcp" || req.method !== "POST") {
     res.writeHead(404).end();
-    return;
-  }
-  const expected = process.env.SUPPLY_SYNC_MCP_TOKEN;
-  const expectedBytes = Buffer.from(expected ?? "");
-  if (
-    expectedBytes.length < 32 ||
-    expected?.split(".").length === 3
-  ) {
-    res.writeHead(503, { "content-type": "text/plain" }).end(
-      "Configure a separate MCP token with at least 32 bytes; API bearer tokens are not accepted.",
-    );
-    return;
-  }
-  const provided = /^Bearer (.+)$/i.exec(req.headers.authorization ?? "")?.[1];
-  const providedBytes = Buffer.from(provided ?? "");
-  if (
-    !provided ||
-    providedBytes.length !== expectedBytes.length ||
-    !timingSafeEqual(providedBytes, expectedBytes)
-  ) {
-    res.writeHead(401).end();
     return;
   }
   let raw = "";
@@ -320,4 +300,10 @@ createServer((req, res) => {
       await transport.handleRequest(req, res, JSON.parse(raw || "null"));
     })().catch(() => res.headersSent || res.writeHead(400).end()),
   );
-}).listen(port);
+}
+
+const port = Number(process.env.MCP_PORT ?? process.env.PORT ?? 8001);
+if (!Number.isInteger(port) || port < 1 || port > 65_535) {
+  throw new Error("MCP_PORT must be an integer between 1 and 65535");
+}
+createServer(handleMcpRequest).listen(port, "127.0.0.1");

@@ -345,32 +345,37 @@ async function handleRequest(
   });
 }
 
-export function createApiServer(): Server {
-  return createServer((request, response) => {
-    const origin = request.headers.origin;
-    const allowedOrigin = process.env.WEB_ORIGIN ?? "http://localhost:3000";
-    if (origin === allowedOrigin) {
-      response.setHeader("access-control-allow-origin", allowedOrigin);
-      response.setHeader("vary", "Origin");
-      response.setHeader(
-        "access-control-allow-headers",
-        "authorization, content-type",
-      );
-      response.setHeader(
-        "access-control-allow-methods",
-        "GET, POST, PATCH, OPTIONS",
-      );
+export function handleApiRequest(
+  request: IncomingMessage,
+  response: ServerResponse,
+): void {
+  const origin = request.headers.origin;
+  const allowedOrigin = process.env.WEB_ORIGIN ?? "http://localhost:3000";
+  if (origin === allowedOrigin) {
+    response.setHeader("access-control-allow-origin", allowedOrigin);
+    response.setHeader("vary", "Origin");
+    response.setHeader(
+      "access-control-allow-headers",
+      "authorization, content-type",
+    );
+    response.setHeader(
+      "access-control-allow-methods",
+      "GET, POST, PATCH, OPTIONS",
+    );
+  }
+  void handleRequest(request, response).catch((error) => {
+    console.error("API request failed.", error);
+    if (!response.headersSent) {
+      sendJson(response, 500, {
+        code: "internal_error",
+        message: "The request could not be completed.",
+      });
+    } else {
+      response.end();
     }
-    void handleRequest(request, response).catch((error) => {
-      console.error("API request failed.", error);
-      if (!response.headersSent) {
-        sendJson(response, 500, {
-          code: "internal_error",
-          message: "The request could not be completed.",
-        });
-      } else {
-        response.end();
-      }
-    });
   });
+}
+
+export function createApiServer(): Server {
+  return createServer(handleApiRequest);
 }

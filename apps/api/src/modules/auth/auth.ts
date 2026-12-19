@@ -233,8 +233,14 @@ function base64UrlEncode(value: object | string): string {
 }
 
 function sign(value: string): string {
-  const secret = process.env.JWT_SECRET ?? "supply-sync-development-secret";
-  return createHmac("sha256", secret).update(value).digest("base64url");
+  const secret = process.env.JWT_SECRET;
+  if (!secret && process.env.NODE_ENV === "production") {
+    throw new Error("JWT_SECRET must be configured in production.");
+  }
+  return createHmac(
+    "sha256",
+    secret ?? "supply-sync-development-secret",
+  ).update(value).digest("base64url");
 }
 
 function createAccessToken(userId: string): string {
