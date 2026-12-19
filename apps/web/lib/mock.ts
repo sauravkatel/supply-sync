@@ -269,9 +269,10 @@ export function handle(method: string, url: string, body: unknown, token: string
       if (after < 0) throw new ApiFail(422, "insufficient_stock", `Only ${have} in stock`);
       const m = movement(p, b.movement_type, b.quantity, b.note ?? null, user, Date.now());
       db.movements.push(m);
+      let auto: Order | null = null;
       if (b.movement_type === "OUT" && after <= p.minimum_stock && !db.orders.some((o) => o.product_id === p.id && OPEN.includes(o.status)))
-        db.orders.push(mkOrder(p, p.target_stock - after, true, "System"));
-      return m;
+        db.orders.push((auto = mkOrder(p, p.target_stock - after, true, "System")));
+      return { movement: m, product: p, automatic_order: auto };
     }
     if (route === "GET /orders") return page([...db.orders].sort(newest));
     if (route === "POST /orders") {

@@ -1,7 +1,7 @@
 import type {
   AiChatResponse, BusinessSummary, CreateOrderRequest, CreateProductRequest, CreateStockMovementRequest,
   DashboardMetrics, LoginRequest, LoginResponse, Order, PaginatedResponse, Product, ReceiveOrderRequest, Role,
-  ReceiveOrderResponse, StockMovement, UpdateProductRequest, User,
+  ReceiveOrderResponse, StockMovement, StockMovementResult, UpdateProductRequest, User,
 } from "@repo/api-contract";
 import { ApiFail, handle, type AuditEntry } from "./mock";
 import type { Analytics, Customer, CustomerDetail } from "./sales";
@@ -37,7 +37,7 @@ export const api = {
   createProduct: (b: CreateProductRequest) => call<Product>("POST", "/products", b),
   updateProduct: (id: string, b: UpdateProductRequest) => call<Product>("PATCH", `/products/${id}`, b),
   movements: () => call<PaginatedResponse<StockMovement>>("GET", "/stock-movements?page_size=100"),
-  createMovement: (b: CreateStockMovementRequest) => call<StockMovement>("POST", "/stock-movements", b),
+  createMovement: (b: CreateStockMovementRequest) => call<StockMovementResult>("POST", "/stock-movements", b),
   orders: () => call<PaginatedResponse<Order>>("GET", "/orders?page_size=100"),
   createOrder: (b: CreateOrderRequest) => call<Order>("POST", "/orders", b),
   approve: (id: string) => act(id, "approve"),
