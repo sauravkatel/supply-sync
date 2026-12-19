@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import { Geist } from "next/font/google";
+import { Geist, Google_Sans_Flex } from "next/font/google";
 import "./globals.css";
 
 const sans = Geist({ subsets: ["latin"], variable: "--font-sans" });
+const ember = Google_Sans_Flex({ subsets: ["latin"], variable: "--font-ember", display: "swap" });
 
 export const metadata: Metadata = {
   title: "SupplySync",
@@ -23,7 +24,7 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className={`${sans.variable} font-sans`}>
+      <body className={`${sans.variable} ${ember.variable} font-sans`}>
         {children}
       </body>
     </html>

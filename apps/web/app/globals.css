@@ -109,12 +109,12 @@
 .ember-light {
   --background: #f8f4ee;
   --foreground: #1a0e08;
-  --card: #fffaf4;
+  --card: #ffffff;
   --card-foreground: #1a0e08;
-  --popover: #fffaf4;
+  --popover: #ffffff;
   --popover-foreground: #1a0e08;
-  --primary: #ff5b14;
-  --primary-foreground: #ffffff;
+  --primary: #1a0e08;
+  --primary-foreground: #fff8f0;
   --secondary: #f0e8dd;
   --secondary-foreground: #1a0e08;
   --muted: #f3eee7;
@@ -236,4 +236,18 @@ html.dark {
       transform: none;
     }
   }
+}
+
+.ember,
+.ember-light {
+  --radius: 0.85rem;
+}
+.ember body,
+.ember-light body {
+  --font-sans: var(--font-ember), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  letter-spacing: -0.01em;
+}
+.ember-light [data-slot="card"] {
+  border-radius: 20px;
+  box-shadow: 0 0 0 1px #140a0514, 0 1px 2px #140a050a, 0 18px 40px -28px #501e0540;
 }
