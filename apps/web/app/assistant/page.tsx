@@ -6,7 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { AgentDialog } from "../../components/agent-dialog";
 import { Screen } from "../../components/screen";
+import type { User } from "@repo/api-contract";
 import { api } from "../../lib/api";
 import { errMsg } from "../../lib/use-load";
 
@@ -58,7 +60,7 @@ function Bubble({ m }: { m: Msg }) {
   );
 }
 
-function Body() {
+function Body({ user }: { user: User }) {
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -88,6 +90,7 @@ function Body() {
   const empty = msgs.length === 0;
   return (
     <div className="mx-auto flex min-h-[calc(100svh-13rem)] w-full max-w-3xl flex-1 flex-col">
+      <div className="flex justify-end"><AgentDialog user={user} /></div>
       <div className="flex flex-1 flex-col gap-6 pb-8">
         {empty ? (
           <div className="my-auto flex flex-col items-center gap-8 py-10">
@@ -178,7 +181,7 @@ function Body() {
 export default function Assistant() {
   return (
     <Screen href="/assistant" title="AI assistant" subtitle="Answers come from live inventory data.">
-      {() => <Body />}
+      {(user) => <Body user={user} />}
     </Screen>
   );
 }

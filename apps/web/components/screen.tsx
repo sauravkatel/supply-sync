@@ -11,8 +11,8 @@ import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarHeader, SidebarInset,
   SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarTrigger,
 } from "@/components/ui/sidebar";
-import { COMPANY } from "@repo/api-contract";
 import { api } from "../lib/api";
+import { useCompany } from "../lib/company";
 import { getSession, setSession } from "../lib/session";
 
 const nav: { href: string; label: string; Icon: typeof Package; mgr?: boolean }[] = [
@@ -39,6 +39,7 @@ export function Screen({
   children: (user: User) => ReactNode;
 }) {
   const [user, setUser] = useState<User>();
+  const company = useCompany();
   useEffect(() => {
     const s = getSession();
     if (s) setUser(s.user);
@@ -58,7 +59,7 @@ export function Screen({
         <SidebarHeader>
           <div className="flex items-center gap-2 px-2 py-1 font-semibold">
             <Logo size={24} />
-            <div className="leading-tight">SupplySync<div className="text-xs font-normal text-muted-foreground">{COMPANY.short}</div></div>
+            <div className="leading-tight">SupplySync{company ? <div className="text-xs font-normal text-muted-foreground">{company}</div> : null}</div>
           </div>
         </SidebarHeader>
         <SidebarContent className="overflow-x-hidden overflow-y-auto [scrollbar-width:thin] [scrollbar-color:var(--border)_transparent]">
@@ -88,7 +89,7 @@ export function Screen({
           <SidebarTrigger />
           <div className="ml-auto flex items-center gap-1">
             <NotifBell user={user} />
-            <Button asChild size="sm"><a href="/orders#new"><Plus />New order</a></Button>
+            <Button asChild size="sm"><a href="/orders#new"><Plus weight="bold" className="text-primary-foreground" />New order</a></Button>
           </div>
         </header>
         <main className="animate-enter motion-reduce:animate-none mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 p-4 pt-2 md:p-8 md:pt-2">

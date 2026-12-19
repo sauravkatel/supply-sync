@@ -1,7 +1,7 @@
 "use client";
 
-import type { Role, User } from "@repo/api-contract";
-import { Check, FireSimple, IdentificationBadge, CaretUp as ChevronUp, SignOut as LogOut, Monitor, Moon, Palette, Sun, Users } from "@phosphor-icons/react";
+import type { User } from "@repo/api-contract";
+import { Check, FireSimple, Gear, CaretUp as ChevronUp, SignOut as LogOut, Monitor, Moon, Palette, Sun, Users } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -11,9 +11,10 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { SettingsDialog } from "@/components/settings-dialog";
 import { api } from "@/lib/api";
 import { DEMO_ACCOUNTS } from "@/lib/mock";
-import { getSession, setSession } from "@/lib/session";
+import { setSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
 type Theme = "light" | "dark" | "ember-light" | "system";
@@ -47,6 +48,7 @@ function Face({ user, className }: { user: User; className?: string }) {
 export function NavUser({ user, onSignOut }: { user: User; onSignOut: () => void }) {
   const [theme, setTheme] = useState<Theme>("system");
   const [copied, setCopied] = useState(false);
+  const [settings, setSettings] = useState(false);
   const [switching, setSwitching] = useState<string>();
   useEffect(() => {
     try {
@@ -79,17 +81,8 @@ export function NavUser({ user, onSignOut }: { user: User; onSignOut: () => void
       setSwitching(undefined);
     }
   };
-  const setRole = async (role: Role) => {
-    if (role === user.role) return;
-    try {
-      const u = await api.setRole(role);
-      setSession({ token: getSession()!.token, user: u });
-      location.reload();
-    } catch (e) {
-      alert(e instanceof Error ? e.message : "Could not change position");
-    }
-  };
   return (
+    <>
     <SidebarMenu>
       <SidebarMenuItem>
         <DropdownMenu>
@@ -141,20 +134,6 @@ export function NavUser({ user, onSignOut }: { user: User; onSignOut: () => void
                 ))}
               </DropdownMenuSubContent>
             </DropdownMenuSub>
-            <DropdownMenuSub>
-              <DropdownMenuSubTrigger className={ROW}>
-                <IdentificationBadge />
-                Position
-              </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent className="w-52 rounded-xl p-1.5 shadow-2xl">
-                {(["Warehouse Staff", "Manager", "Admin"] as Role[]).map((r) => (
-                  <DropdownMenuItem key={r} className="h-10 gap-3 rounded-lg px-3" onSelect={() => void setRole(r)}>
-                    <span className="flex-1">{r}</span>
-                    {r === user.role ? <Check className="size-4 text-neutral-500" /> : null}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
             <div className={cn("flex items-center rounded-lg px-3 py-1 text-sm", "h-10 gap-3 [&_svg]:size-4")}>
               <Palette className="text-neutral-700 dark:text-neutral-400" />
               <span className="flex-1">Theme</span>
@@ -173,11 +152,15 @@ export function NavUser({ user, onSignOut }: { user: User; onSignOut: () => void
                     title={label}
                     className="size-7 min-w-7 rounded-md px-0 text-neutral-500 transition-colors hover:bg-transparent hover:text-foreground data-[state=on]:bg-accent data-[state=on]:text-foreground data-[state=on]:hover:bg-accent"
                   >
-                    <Icon />
+                    <Icon weight="bold" />
                   </ToggleGroupItem>
                 ))}
               </ToggleGroup>
             </div>
+            <DropdownMenuItem className={ROW} onSelect={() => setSettings(true)}>
+              <Gear />
+              Settings
+            </DropdownMenuItem>
             <DropdownMenuSeparator className="mx-1" />
             <DropdownMenuItem variant="destructive" className="h-9 gap-3 rounded-lg px-3 text-sm [&_svg]:size-4" onSelect={onSignOut}>
               <LogOut />
@@ -187,5 +170,7 @@ export function NavUser({ user, onSignOut }: { user: User; onSignOut: () => void
         </DropdownMenu>
       </SidebarMenuItem>
     </SidebarMenu>
+    <SettingsDialog user={user} open={settings} onOpenChange={setSettings} />
+    </>
   );
 }

@@ -48,5 +48,10 @@ export const api = {
   dashboard: () => call<DashboardMetrics>("GET", "/dashboard"),
   chat: (message: string) => call<AiChatResponse>("POST", "/ai/chat", { message }),
   summary: () => call<BusinessSummary>("GET", "/ai/summary"),
+  settings: () => call<{ company_name: string }>("GET", "/settings"),
+  setCompany: (company_name: string) => call<{ company_name: string }>("PATCH", "/admin/settings", { company_name }),
+  members: () => call<PaginatedResponse<User>>("GET", "/users?page_size=100"),
+  addMember: (b: { name: string; email: string; password: string; role: Role }) => call<User>("POST", "/users", b),
+  updateMember: (id: string, b: { role?: Role; is_active?: boolean }) => call<User>("PATCH", `/admin/users/${id}`, b),
   reset: () => call<unknown>("POST", "/admin/reset"),
 };
