@@ -17,16 +17,16 @@ import { useCompany } from "../lib/company";
 import { ApiFail } from "../lib/mock";
 import { getSession, setSession } from "../lib/session";
 
-const nav: { href: string; label: string; Icon: typeof Package; mgr?: boolean }[] = [
+const nav: { href: string; label: string; Icon: typeof Package }[] = [
   { href: "/dashboard", label: "Dashboard", Icon: LayoutDashboard },
   { href: "/products", label: "Products", Icon: Package },
-  { href: "/suppliers", label: "Suppliers", Icon: Truck, mgr: true },
-  { href: "/customers", label: "Customers", Icon: UsersThree, mgr: true },
-  { href: "/analytics", label: "Analytics", Icon: ChartLineUp, mgr: true },
+  { href: "/suppliers", label: "Suppliers", Icon: Truck },
+  { href: "/customers", label: "Customers", Icon: UsersThree },
+  { href: "/analytics", label: "Analytics", Icon: ChartLineUp },
   { href: "/movements", label: "Stock movements", Icon: ArrowLeftRight },
   { href: "/orders", label: "Orders", Icon: ClipboardList },
   { href: "/assistant", label: "AI assistant", Icon: Sparkles },
-  { href: "/audit", label: "Audit log", Icon: ListChecks, mgr: true },
+  { href: "/audit", label: "Audit log", Icon: ListChecks },
 ];
 
 export function Screen({
@@ -99,7 +99,7 @@ export function Screen({
           <SidebarGroup>
             <SidebarGroupContent>
               <SidebarMenu>
-                {nav.filter((n) => !n.mgr || user.role !== "Warehouse Staff").map(({ href: h, label, Icon }) => (
+                {nav.map(({ href: h, label, Icon }) => (
                   <SidebarMenuItem key={h}>
                     <SidebarMenuButton asChild isActive={h === href} className="h-10 gap-3 px-3 text-[15px] [&>svg]:size-[18px]">
                       <a href={h}>
