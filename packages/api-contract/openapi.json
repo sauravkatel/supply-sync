@@ -2,217 +2,2760 @@
   "openapi": "3.1.0",
   "info": {
     "title": "SupplySync API",
-    "version": "1.0.0",
-    "description": "Contract for the SupplySync inventory automation MVP."
+    "version": "1.1.0",
+    "summary": "Inventory, stock movement, procurement, and AI-assisted inventory insights.",
+    "description": "OpenAPI contract for the SupplySync inventory automation MVP.\n\nAll routes are prefixed with `/api/v1`. Authenticated routes use a JWT bearer\ntoken. Timestamps are ISO 8601 date-time values. Monetary values use the\nbusiness's configured currency; the API does not assume a currency.\n\nIN and OUT movement quantities are positive whole numbers. ADJUSTMENT\nquantities are signed deltas: positive values add stock and negative values\nremove stock. Zero is not a valid movement quantity. Receiving an order\nadds the received quantity to product stock and updates\nthe order's cumulative `received_quantity`.\n",
+    "contact": {
+      "name": "SupplySync API Team"
+    },
+    "license": {
+      "name": "Proprietary"
+    }
   },
   "servers": [
-    { "url": "http://localhost:8000/api/v1", "description": "Local development" }
+    {
+      "url": "http://localhost:8000/api/v1",
+      "description": "Local development"
+    }
   ],
+  "tags": [
+    {
+      "name": "System",
+      "description": "Service health and availability."
+    },
+    {
+      "name": "Authentication",
+      "description": "Login, logout, and authenticated-user information."
+    },
+    {
+      "name": "Products",
+      "description": "Product catalogue and stock thresholds."
+    },
+    {
+      "name": "Inventory",
+      "description": "Stock movement history and inventory adjustments."
+    },
+    {
+      "name": "Orders",
+      "description": "Reorder requests and purchase-order workflow."
+    },
+    {
+      "name": "Dashboard",
+      "description": "Inventory overview and operational metrics."
+    },
+    {
+      "name": "AI",
+      "description": "Natural-language inventory questions and generated summaries."
+    },
+    {
+      "name": "Administration",
+      "description": "Development/demo database administration."
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "operationId": "getHealth",
+        "summary": "Check API health",
+        "description": "Public liveness check. Does not expose database or infrastructure details.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "API is healthy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                },
+                "example": {
+                  "status": "ok"
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "operationId": "login",
+        "summary": "Sign in with email and password",
+        "description": "Exchanges user credentials for a JWT access token.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "description": "Account credentials.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              },
+              "example": {
+                "email": "manager@supplysync.example",
+                "password": "demo-password"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Credentials accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                },
+                "example": {
+                  "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.demo.signature",
+                  "token_type": "bearer",
+                  "user": {
+                    "id": "5c7b9a0d-8c57-4a2b-90f1-7f2d6a9e1201",
+                    "name": "Maya Sharma",
+                    "email": "manager@supplysync.example",
+                    "role": "Manager"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "operationId": "logout",
+        "summary": "Sign out current session",
+        "description": "Invalidates the current session/token when server-side token revocation is enabled.",
+        "responses": {
+          "204": {
+            "description": "Session ended. No response body."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "tags": [
+          "Authentication"
+        ],
+        "operationId": "getCurrentUser",
+        "summary": "Get the authenticated user",
+        "responses": {
+          "200": {
+            "description": "Current user profile.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                },
+                "example": {
+                  "id": "5c7b9a0d-8c57-4a2b-90f1-7f2d6a9e1201",
+                  "name": "Maya Sharma",
+                  "email": "manager@supplysync.example",
+                  "role": "Manager"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/products": {
+      "get": {
+        "tags": [
+          "Products"
+        ],
+        "operationId": "listProducts",
+        "summary": "List and search products",
+        "description": "Returns a paginated list of products. Use `search` to narrow the catalogue.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Search"
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated product catalogue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedProducts"
+                },
+                "example": {
+                  "items": [
+                    {
+                      "id": "9c4db0a1-3e25-4a3a-9a42-1a4d8d0f1101",
+                      "name": "A4 Paper Ream",
+                      "sku": "PAP-A4-500",
+                      "unit": "ream",
+                      "minimum_stock": 20,
+                      "target_stock": 100,
+                      "supplier_name": "Himalayan Office Supplies",
+                      "unit_cost": 425.0,
+                      "current_stock": 14,
+                      "created_at": "2026-11-12T08:30:00Z",
+                      "updated_at": "2026-12-19T08:15:00Z"
+                    },
+                    {
+                      "id": "a2e6c1b8-4e87-4d6b-b0e1-2a4d9f002102",
+                      "name": "Thermal Label Roll",
+                      "sku": "LAB-THERM-100",
+                      "unit": "roll",
+                      "minimum_stock": 10,
+                      "target_stock": 50,
+                      "supplier_name": "PrintTech Traders",
+                      "unit_cost": 180.0,
+                      "current_stock": 32,
+                      "created_at": "2026-10-18T06:00:00Z",
+                      "updated_at": "2026-12-18T11:20:00Z"
+                    }
+                  ],
+                  "total": 2,
+                  "page": 1,
+                  "page_size": 20
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Products"
+        ],
+        "operationId": "createProduct",
+        "summary": "Create a product",
+        "description": "Admin and Manager only. New products start with zero stock; use a stock movement to record opening inventory.",
+        "x-required-roles": [
+          "Admin",
+          "Manager"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductCreate"
+              },
+              "example": {
+                "name": "USB-C Cable 1m",
+                "sku": "ACC-USBC-1M",
+                "unit": "pcs",
+                "minimum_stock": 15,
+                "target_stock": 80,
+                "supplier_name": "Kathmandu Tech Wholesale",
+                "unit_cost": 250.0
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Product created with zero current stock.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Product"
+                },
+                "example": {
+                  "id": "b3f7d2c9-5f98-4e7c-a1f2-3b5e0a113201",
+                  "name": "USB-C Cable 1m",
+                  "sku": "ACC-USBC-1M",
+                  "unit": "pcs",
+                  "minimum_stock": 15,
+                  "target_stock": 80,
+                  "supplier_name": "Kathmandu Tech Wholesale",
+                  "unit_cost": 250.0,
+                  "current_stock": 0,
+                  "created_at": "2026-12-19T09:00:00Z",
+                  "updated_at": "2026-12-19T09:00:00Z"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "description": "A product with the same SKU already exists.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "code": "duplicate_sku",
+                  "message": "A product with SKU ACC-USBC-1M already exists.",
+                  "details": {
+                    "field": "sku",
+                    "value": "ACC-USBC-1M"
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/products/{product_id}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/ProductId"
+        }
+      ],
+      "get": {
+        "tags": [
+          "Products"
+        ],
+        "operationId": "getProduct",
+        "summary": "Get product details",
+        "responses": {
+          "200": {
+            "description": "Product details including current stock and reorder thresholds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Product"
+                },
+                "example": {
+                  "id": "9c4db0a1-3e25-4a3a-9a42-1a4d8d0f1101",
+                  "name": "A4 Paper Ream",
+                  "sku": "PAP-A4-500",
+                  "unit": "ream",
+                  "minimum_stock": 20,
+                  "target_stock": 100,
+                  "supplier_name": "Himalayan Office Supplies",
+                  "unit_cost": 425.0,
+                  "current_stock": 14,
+                  "created_at": "2026-11-12T08:30:00Z",
+                  "updated_at": "2026-12-19T08:15:00Z"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Products"
+        ],
+        "operationId": "updateProduct",
+        "summary": "Update product details",
+        "description": "Admin and Manager only. Only supplied fields are changed; stock must be changed through stock movements.",
+        "x-required-roles": [
+          "Admin",
+          "Manager"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductUpdate"
+              },
+              "example": {
+                "minimum_stock": 25,
+                "target_stock": 120,
+                "unit_cost": 440.0
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Product updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Product"
+                },
+                "example": {
+                  "id": "9c4db0a1-3e25-4a3a-9a42-1a4d8d0f1101",
+                  "name": "A4 Paper Ream",
+                  "sku": "PAP-A4-500",
+                  "unit": "ream",
+                  "minimum_stock": 25,
+                  "target_stock": 120,
+                  "supplier_name": "Himalayan Office Supplies",
+                  "unit_cost": 440.0,
+                  "current_stock": 14,
+                  "created_at": "2026-11-12T08:30:00Z",
+                  "updated_at": "2026-12-19T09:10:00Z"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "The requested SKU conflicts with another product.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "code": "duplicate_sku",
+                  "message": "A product with SKU PAP-A4-500 already exists.",
+                  "details": {
+                    "field": "sku"
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/stock-movements": {
+      "get": {
+        "tags": [
+          "Inventory"
+        ],
+        "operationId": "listStockMovements",
+        "summary": "List stock movement history",
+        "description": "Filter the inventory ledger by product, date range, or movement type.",
+        "parameters": [
+          {
+            "name": "product_id",
+            "in": "query",
+            "description": "Return movements for a single product.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "9c4db0a1-3e25-4a3a-9a42-1a4d8d0f1101"
+          },
+          {
+            "name": "date_from",
+            "in": "query",
+            "description": "Include movements at or after this timestamp.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "example": "2026-12-01T00:00:00Z"
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "description": "Include movements at or before this timestamp.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "example": "2026-12-19T23:59:59Z"
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "description": "Filter by stock movement type.",
+            "schema": {
+              "$ref": "#/components/schemas/MovementType"
+            },
+            "example": "OUT"
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated stock movement ledger.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedMovements"
+                },
+                "example": {
+                  "items": [
+                    {
+                      "id": "c4a8e3d1-6b92-4d5f-8e10-4c6f7a220301",
+                      "product_id": "9c4db0a1-3e25-4a3a-9a42-1a4d8d0f1101",
+                      "product_name": "A4 Paper Ream",
+                      "product_sku": "PAP-A4-500",
+                      "quantity": 6,
+                      "movement_type": "OUT",
+                      "user_id": "5c7b9a0d-8c57-4a2b-90f1-7f2d6a9e1201",
+                      "user_name": "Maya Sharma",
+                      "note": "Issued to accounts department",
+                      "timestamp": "2026-12-19T08:15:00Z"
+                    }
+                  ],
+                  "total": 1,
+                  "page": 1,
+                  "page_size": 20
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Inventory"
+        ],
+        "operationId": "createStockMovement",
+        "summary": "Record a stock movement",
+        "description": "Admin, Manager, and Warehouse Staff may record movements. The server\nupdates product stock and writes an immutable ledger entry. When an OUT\nmovement brings stock to the configured minimum threshold, an automatic\npending reorder is created if no open order already exists for the product.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StockMovementCreate"
+              },
+              "example": {
+                "product_id": "9c4db0a1-3e25-4a3a-9a42-1a4d8d0f1101",
+                "quantity": 6,
+                "movement_type": "OUT",
+                "note": "Issued to accounts department"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Movement recorded and inventory updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockMovementResult"
+                },
+                "example": {
+                  "movement": {
+                    "id": "c4a8e3d1-6b92-4d5f-8e10-4c6f7a220301",
+                    "product_id": "9c4db0a1-3e25-4a3a-9a42-1a4d8d0f1101",
+                    "product_name": "A4 Paper Ream",
+                    "product_sku": "PAP-A4-500",
+                    "quantity": 6,
+                    "movement_type": "OUT",
+                    "user_id": "5c7b9a0d-8c57-4a2b-90f1-7f2d6a9e1201",
+                    "user_name": "Maya Sharma",
+                    "note": "Issued to accounts department",
+                    "timestamp": "2026-12-19T08:15:00Z"
+                  },
+                  "product": {
+                    "id": "9c4db0a1-3e25-4a3a-9a42-1a4d8d0f1101",
+                    "name": "A4 Paper Ream",
+                    "sku": "PAP-A4-500",
+                    "unit": "ream",
+                    "minimum_stock": 20,
+                    "target_stock": 100,
+                    "supplier_name": "Himalayan Office Supplies",
+                    "unit_cost": 425.0,
+                    "current_stock": 14,
+                    "created_at": "2026-11-12T08:30:00Z",
+                    "updated_at": "2026-12-19T08:15:00Z"
+                  },
+                  "automatic_order": {
+                    "id": "d5b9f4e2-7ca3-4e60-9f21-5d7a8b330401",
+                    "product_id": "9c4db0a1-3e25-4a3a-9a42-1a4d8d0f1101",
+                    "product_name": "A4 Paper Ream",
+                    "product_sku": "PAP-A4-500",
+                    "quantity": 86,
+                    "received_quantity": 0,
+                    "unit_cost": 425.0,
+                    "supplier_name": "Himalayan Office Supplies",
+                    "status": "Pending",
+                    "is_automatic": true,
+                    "created_by": "5c7b9a0d-8c57-4a2b-90f1-7f2d6a9e1201",
+                    "approved_by": null,
+                    "rejection_note": null,
+                    "created_at": "2026-12-19T08:15:00Z",
+                    "updated_at": "2026-12-19T08:15:00Z",
+                    "ordered_at": null,
+                    "received_at": null
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "The referenced product does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "code": "product_not_found",
+                  "message": "Product was not found.",
+                  "details": {
+                    "product_id": "9c4db0a1-3e25-4a3a-9a42-1a4d8d0f1101"
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The movement would violate an inventory constraint, such as reducing stock below zero.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "code": "insufficient_stock",
+                  "message": "The requested OUT quantity exceeds available stock.",
+                  "details": {
+                    "available_stock": 4,
+                    "requested_quantity": 6
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/orders": {
+      "get": {
+        "tags": [
+          "Orders"
+        ],
+        "operationId": "listOrders",
+        "summary": "List reorder requests and purchase orders",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "description": "Filter by workflow status.",
+            "schema": {
+              "$ref": "#/components/schemas/OrderStatus"
+            },
+            "example": "Pending"
+          },
+          {
+            "name": "product_id",
+            "in": "query",
+            "description": "Filter orders for a product.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "9c4db0a1-3e25-4a3a-9a42-1a4d8d0f1101"
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated orders.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedOrders"
+                },
+                "example": {
+                  "items": [
+                    {
+                      "id": "d5b9f4e2-7ca3-4e60-9f21-5d7a8b330401",
+                      "product_id": "9c4db0a1-3e25-4a3a-9a42-1a4d8d0f1101",
+                      "product_name": "A4 Paper Ream",
+                      "product_sku": "PAP-A4-500",
+                      "quantity": 86,
+                      "received_quantity": 0,
+                      "unit_cost": 425.0,
+                      "supplier_name": "Himalayan Office Supplies",
+                      "status": "Pending",
+                      "is_automatic": true,
+                      "created_by": "5c7b9a0d-8c57-4a2b-90f1-7f2d6a9e1201",
+                      "approved_by": null,
+                      "rejection_note": null,
+                      "created_at": "2026-12-19T08:15:00Z",
+                      "updated_at": "2026-12-19T08:15:00Z",
+                      "ordered_at": null,
+                      "received_at": null
+                    }
+                  ],
+                  "total": 1,
+                  "page": 1,
+                  "page_size": 20
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Orders"
+        ],
+        "operationId": "createOrder",
+        "summary": "Create a manual reorder request",
+        "description": "Creates a Pending order using the product's current supplier and unit\ncost. Admin, Manager, and Warehouse Staff may create a draft request;\napproval is a separate action for authorized roles.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderCreate"
+              },
+              "example": {
+                "product_id": "9c4db0a1-3e25-4a3a-9a42-1a4d8d0f1101",
+                "quantity": 86
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Pending reorder request created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                },
+                "example": {
+                  "id": "e6c0a5f3-8db4-4f71-a032-6e8b9c440501",
+                  "product_id": "9c4db0a1-3e25-4a3a-9a42-1a4d8d0f1101",
+                  "product_name": "A4 Paper Ream",
+                  "product_sku": "PAP-A4-500",
+                  "quantity": 86,
+                  "received_quantity": 0,
+                  "unit_cost": 425.0,
+                  "supplier_name": "Himalayan Office Supplies",
+                  "status": "Pending",
+                  "is_automatic": false,
+                  "created_by": "5c7b9a0d-8c57-4a2b-90f1-7f2d6a9e1201",
+                  "approved_by": null,
+                  "rejection_note": null,
+                  "created_at": "2026-12-19T09:30:00Z",
+                  "updated_at": "2026-12-19T09:30:00Z",
+                  "ordered_at": null,
+                  "received_at": null
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "The referenced product does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "code": "product_not_found",
+                  "message": "Product was not found.",
+                  "details": {
+                    "product_id": "9c4db0a1-3e25-4a3a-9a42-1a4d8d0f1101"
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/orders/{order_id}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/OrderId"
+        }
+      ],
+      "get": {
+        "tags": [
+          "Orders"
+        ],
+        "operationId": "getOrder",
+        "summary": "Get order details",
+        "responses": {
+          "200": {
+            "description": "Order details and current workflow state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                },
+                "example": {
+                  "id": "d5b9f4e2-7ca3-4e60-9f21-5d7a8b330401",
+                  "product_id": "9c4db0a1-3e25-4a3a-9a42-1a4d8d0f1101",
+                  "product_name": "A4 Paper Ream",
+                  "product_sku": "PAP-A4-500",
+                  "quantity": 86,
+                  "received_quantity": 0,
+                  "unit_cost": 425.0,
+                  "supplier_name": "Himalayan Office Supplies",
+                  "status": "Approved",
+                  "is_automatic": true,
+                  "created_by": "5c7b9a0d-8c57-4a2b-90f1-7f2d6a9e1201",
+                  "approved_by": "6d8c0b1e-9d68-4b3c-a102-8a3e7b0f2302",
+                  "rejection_note": null,
+                  "created_at": "2026-12-19T08:15:00Z",
+                  "updated_at": "2026-12-19T09:00:00Z",
+                  "ordered_at": null,
+                  "received_at": null
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/orders/{order_id}/approve": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/OrderId"
+        }
+      ],
+      "post": {
+        "tags": [
+          "Orders"
+        ],
+        "operationId": "approveOrder",
+        "summary": "Approve a pending order",
+        "description": "Admin and Manager only. Records the approving user and changes status from Pending to Approved.",
+        "x-required-roles": [
+          "Admin",
+          "Manager"
+        ],
+        "responses": {
+          "200": {
+            "description": "Order approved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                },
+                "example": {
+                  "id": "d5b9f4e2-7ca3-4e60-9f21-5d7a8b330401",
+                  "product_id": "9c4db0a1-3e25-4a3a-9a42-1a4d8d0f1101",
+                  "product_name": "A4 Paper Ream",
+                  "product_sku": "PAP-A4-500",
+                  "quantity": 86,
+                  "received_quantity": 0,
+                  "unit_cost": 425.0,
+                  "supplier_name": "Himalayan Office Supplies",
+                  "status": "Approved",
+                  "is_automatic": true,
+                  "created_by": "5c7b9a0d-8c57-4a2b-90f1-7f2d6a9e1201",
+                  "approved_by": "6d8c0b1e-9d68-4b3c-a102-8a3e7b0f2302",
+                  "rejection_note": null,
+                  "created_at": "2026-12-19T08:15:00Z",
+                  "updated_at": "2026-12-19T09:00:00Z",
+                  "ordered_at": null,
+                  "received_at": null
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Order is not in Pending status and cannot be approved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "code": "invalid_order_transition",
+                  "message": "Only Pending orders can be approved.",
+                  "details": {
+                    "current_status": "Ordered",
+                    "allowed_status": "Pending"
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/orders/{order_id}/reject": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/OrderId"
+        }
+      ],
+      "post": {
+        "tags": [
+          "Orders"
+        ],
+        "operationId": "rejectOrder",
+        "summary": "Reject a pending order",
+        "description": "Admin and Manager only. Stores the rejection note for audit/history.",
+        "x-required-roles": [
+          "Admin",
+          "Manager"
+        ],
+        "requestBody": {
+          "required": false,
+          "description": "Optional reason for rejecting the order.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderReject"
+              },
+              "example": {
+                "note": "Supplier quotation is above the approved budget."
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Order rejected.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                },
+                "example": {
+                  "id": "d5b9f4e2-7ca3-4e60-9f21-5d7a8b330401",
+                  "product_id": "9c4db0a1-3e25-4a3a-9a42-1a4d8d0f1101",
+                  "product_name": "A4 Paper Ream",
+                  "product_sku": "PAP-A4-500",
+                  "quantity": 86,
+                  "received_quantity": 0,
+                  "unit_cost": 425.0,
+                  "supplier_name": "Himalayan Office Supplies",
+                  "status": "Rejected",
+                  "is_automatic": true,
+                  "created_by": "5c7b9a0d-8c57-4a2b-90f1-7f2d6a9e1201",
+                  "approved_by": null,
+                  "rejection_note": "Supplier quotation is above the approved budget.",
+                  "created_at": "2026-12-19T08:15:00Z",
+                  "updated_at": "2026-12-19T09:15:00Z",
+                  "ordered_at": null,
+                  "received_at": null
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Order is not in a state that can be rejected.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "code": "invalid_order_transition",
+                  "message": "Only Pending orders can be rejected.",
+                  "details": {
+                    "current_status": "Received"
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/orders/{order_id}/ordered": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/OrderId"
+        }
+      ],
+      "post": {
+        "tags": [
+          "Orders"
+        ],
+        "operationId": "markOrderOrdered",
+        "summary": "Mark an approved order as placed with the supplier",
+        "description": "Admin and Manager only. Sets status to Ordered and records ordered_at.",
+        "x-required-roles": [
+          "Admin",
+          "Manager"
+        ],
+        "responses": {
+          "200": {
+            "description": "Order marked as placed with supplier.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                },
+                "example": {
+                  "id": "d5b9f4e2-7ca3-4e60-9f21-5d7a8b330401",
+                  "product_id": "9c4db0a1-3e25-4a3a-9a42-1a4d8d0f1101",
+                  "product_name": "A4 Paper Ream",
+                  "product_sku": "PAP-A4-500",
+                  "quantity": 86,
+                  "received_quantity": 0,
+                  "unit_cost": 425.0,
+                  "supplier_name": "Himalayan Office Supplies",
+                  "status": "Ordered",
+                  "is_automatic": true,
+                  "created_by": "5c7b9a0d-8c57-4a2b-90f1-7f2d6a9e1201",
+                  "approved_by": "6d8c0b1e-9d68-4b3c-a102-8a3e7b0f2302",
+                  "rejection_note": null,
+                  "created_at": "2026-12-19T08:15:00Z",
+                  "updated_at": "2026-12-19T09:30:00Z",
+                  "ordered_at": "2026-12-19T09:30:00Z",
+                  "received_at": null
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Order must be Approved before it can be marked Ordered.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "code": "invalid_order_transition",
+                  "message": "Only Approved orders can be marked as Ordered.",
+                  "details": {
+                    "current_status": "Pending"
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/orders/{order_id}/receive": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/OrderId"
+        }
+      ],
+      "post": {
+        "tags": [
+          "Orders"
+        ],
+        "operationId": "receiveOrder",
+        "summary": "Record goods received for an order",
+        "description": "Adds this delivery's quantity to product stock and to the order's\ncumulative `received_quantity`. The order remains Partially Received\nuntil its ordered quantity has been received; it becomes Received when\nthe cumulative received quantity reaches the ordered quantity. A\ndelivery shortfall is recorded when the receiving workflow identifies\nthat fewer units were delivered than ordered.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderReceive"
+              },
+              "example": {
+                "received_quantity": 80,
+                "note": "First delivery received; 6 units outstanding."
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Delivery recorded, stock updated, and order receipt totals recalculated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderReceiveResult"
+                },
+                "example": {
+                  "order": {
+                    "id": "d5b9f4e2-7ca3-4e60-9f21-5d7a8b330401",
+                    "product_id": "9c4db0a1-3e25-4a3a-9a42-1a4d8d0f1101",
+                    "product_name": "A4 Paper Ream",
+                    "product_sku": "PAP-A4-500",
+                    "quantity": 86,
+                    "received_quantity": 80,
+                    "unit_cost": 425.0,
+                    "supplier_name": "Himalayan Office Supplies",
+                    "status": "Partially Received",
+                    "is_automatic": true,
+                    "created_by": "5c7b9a0d-8c57-4a2b-90f1-7f2d6a9e1201",
+                    "approved_by": "6d8c0b1e-9d68-4b3c-a102-8a3e7b0f2302",
+                    "rejection_note": null,
+                    "created_at": "2026-12-19T08:15:00Z",
+                    "updated_at": "2026-12-19T10:00:00Z",
+                    "ordered_at": "2026-12-19T09:30:00Z",
+                    "received_at": null
+                  },
+                  "shortfall": 6,
+                  "current_stock": 94,
+                  "delivery_shortfall_id": "f7d1b6a4-9ec5-4072-b254-7f9c0d550601"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Order cannot receive goods in its current state or the receipt exceeds the remaining ordered quantity.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "code": "invalid_receipt",
+                  "message": "Received quantity exceeds the remaining quantity on this order.",
+                  "details": {
+                    "ordered_quantity": 86,
+                    "already_received_quantity": 80,
+                    "remaining_quantity": 6,
+                    "requested_received_quantity": 10
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/orders/{order_id}/cancel": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/OrderId"
+        }
+      ],
+      "post": {
+        "tags": [
+          "Orders"
+        ],
+        "operationId": "cancelOrder",
+        "summary": "Cancel an order",
+        "description": "Requests cancellation of the order. The server validates whether the current status permits cancellation.",
+        "responses": {
+          "200": {
+            "description": "Order cancelled.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                },
+                "example": {
+                  "id": "d5b9f4e2-7ca3-4e60-9f21-5d7a8b330401",
+                  "product_id": "9c4db0a1-3e25-4a3a-9a42-1a4d8d0f1101",
+                  "product_name": "A4 Paper Ream",
+                  "product_sku": "PAP-A4-500",
+                  "quantity": 86,
+                  "received_quantity": 0,
+                  "unit_cost": 425.0,
+                  "supplier_name": "Himalayan Office Supplies",
+                  "status": "Cancelled",
+                  "is_automatic": true,
+                  "created_by": "5c7b9a0d-8c57-4a2b-90f1-7f2d6a9e1201",
+                  "approved_by": "6d8c0b1e-9d68-4b3c-a102-8a3e7b0f2302",
+                  "rejection_note": null,
+                  "created_at": "2026-12-19T08:15:00Z",
+                  "updated_at": "2026-12-19T10:30:00Z",
+                  "ordered_at": null,
+                  "received_at": null
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Order cannot be cancelled in its current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "code": "invalid_order_transition",
+                  "message": "A fully Received order cannot be cancelled.",
+                  "details": {
+                    "current_status": "Received"
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/dashboard": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "operationId": "getDashboard",
+        "summary": "Get dashboard metrics",
+        "description": "Returns current inventory KPIs, recent stock movements, and daily movement totals.",
+        "responses": {
+          "200": {
+            "description": "Dashboard summary for the authenticated business.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Dashboard"
+                },
+                "example": {
+                  "low_stock_count": 4,
+                  "pending_approval_count": 3,
+                  "delivery_shortfall_count": 2,
+                  "total_inventory_value": 248750.0,
+                  "recent_movements": [
+                    {
+                      "id": "c4a8e3d1-6b92-4d5f-8e10-4c6f7a220301",
+                      "product_id": "9c4db0a1-3e25-4a3a-9a42-1a4d8d0f1101",
+                      "product_name": "A4 Paper Ream",
+                      "product_sku": "PAP-A4-500",
+                      "quantity": 6,
+                      "movement_type": "OUT",
+                      "user_id": "5c7b9a0d-8c57-4a2b-90f1-7f2d6a9e1201",
+                      "user_name": "Maya Sharma",
+                      "note": "Issued to accounts department",
+                      "timestamp": "2026-12-19T08:15:00Z"
+                    }
+                  ],
+                  "movement_chart": [
+                    {
+                      "date": "2026-12-17",
+                      "in_quantity": 120,
+                      "out_quantity": 34
+                    },
+                    {
+                      "date": "2026-12-18",
+                      "in_quantity": 40,
+                      "out_quantity": 52
+                    },
+                    {
+                      "date": "2026-12-19",
+                      "in_quantity": 0,
+                      "out_quantity": 6
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/ai/chat": {
+      "post": {
+        "tags": [
+          "AI"
+        ],
+        "operationId": "chatWithInventoryAssistant",
+        "summary": "Ask the AI assistant an inventory question",
+        "description": "Answers natural-language questions using approved inventory query\nfunctions. The assistant must not execute arbitrary SQL or mutate\ninventory data. `supporting_data` contains the records or aggregates\nused to produce the answer.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AIChatRequest"
+              },
+              "example": {
+                "message": "Which products are below minimum stock, and how many units should we reorder?"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "AI answer with structured supporting inventory data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AIChatResponse"
+                },
+                "example": {
+                  "answer": "4 products are below their minimum stock levels. A4 Paper Ream\nis 6 reams below minimum, so 86 reams are needed to reach its\ntarget stock of 100.\n",
+                  "supporting_data": {
+                    "query_type": "low_stock_recommendation",
+                    "low_stock_products": [
+                      {
+                        "product_id": "9c4db0a1-3e25-4a3a-9a42-1a4d8d0f1101",
+                        "product_name": "A4 Paper Ream",
+                        "current_stock": 14,
+                        "minimum_stock": 20,
+                        "target_stock": 100,
+                        "recommended_reorder_quantity": 86
+                      },
+                      {
+                        "product_id": "a2e6c1b8-4e87-4d6b-b0e1-2a4d9f002102",
+                        "product_name": "Thermal Label Roll",
+                        "current_stock": 8,
+                        "minimum_stock": 10,
+                        "target_stock": 50,
+                        "recommended_reorder_quantity": 42
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "503": {
+            "description": "AI service is temporarily unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "code": "ai_service_unavailable",
+                  "message": "The inventory assistant is temporarily unavailable. Please try again."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ai/summary": {
+      "get": {
+        "tags": [
+          "AI"
+        ],
+        "operationId": "getAISummary",
+        "summary": "Generate an inventory business summary",
+        "description": "Returns a natural-language summary together with the inventory records that support it.",
+        "responses": {
+          "200": {
+            "description": "Generated business summary and supporting records.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AISummary"
+                },
+                "example": {
+                  "summary": "Inventory is generally stable, but 4 products are below their\nminimum stock thresholds. There are 3 orders awaiting approval\nand 2 recent delivery shortfalls that need supplier follow-up.\nA4 Paper Ream is the highest-moving product in the latest period.\n",
+                  "low_stock_products": [
+                    {
+                      "id": "9c4db0a1-3e25-4a3a-9a42-1a4d8d0f1101",
+                      "name": "A4 Paper Ream",
+                      "sku": "PAP-A4-500",
+                      "unit": "ream",
+                      "minimum_stock": 20,
+                      "target_stock": 100,
+                      "supplier_name": "Himalayan Office Supplies",
+                      "unit_cost": 425.0,
+                      "current_stock": 14,
+                      "created_at": "2026-11-12T08:30:00Z",
+                      "updated_at": "2026-12-19T08:15:00Z"
+                    }
+                  ],
+                  "pending_orders": [
+                    {
+                      "id": "d5b9f4e2-7ca3-4e60-9f21-5d7a8b330401",
+                      "product_id": "9c4db0a1-3e25-4a3a-9a42-1a4d8d0f1101",
+                      "product_name": "A4 Paper Ream",
+                      "product_sku": "PAP-A4-500",
+                      "quantity": 86,
+                      "received_quantity": 0,
+                      "unit_cost": 425.0,
+                      "supplier_name": "Himalayan Office Supplies",
+                      "status": "Pending",
+                      "is_automatic": true,
+                      "created_by": "5c7b9a0d-8c57-4a2b-90f1-7f2d6a9e1201",
+                      "approved_by": null,
+                      "rejection_note": null,
+                      "created_at": "2026-12-19T08:15:00Z",
+                      "updated_at": "2026-12-19T08:15:00Z",
+                      "ordered_at": null,
+                      "received_at": null
+                    }
+                  ],
+                  "recent_shortfalls": [
+                    {
+                      "id": "f7d1b6a4-9ec5-4072-b254-7f9c0d550601",
+                      "order_id": "d5b9f4e2-7ca3-4e60-9f21-5d7a8b330401",
+                      "product_id": "9c4db0a1-3e25-4a3a-9a42-1a4d8d0f1101",
+                      "product_name": "A4 Paper Ream",
+                      "ordered_quantity": 86,
+                      "received_quantity": 80,
+                      "shortfall_quantity": 6,
+                      "recorded_at": "2026-12-19T10:00:00Z"
+                    }
+                  ],
+                  "top_moving_products": [
+                    {
+                      "product_id": "9c4db0a1-3e25-4a3a-9a42-1a4d8d0f1101",
+                      "product_name": "A4 Paper Ream",
+                      "movement_quantity": 145
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "503": {
+            "description": "AI summary generation is temporarily unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "code": "ai_service_unavailable",
+                  "message": "The business summary could not be generated. Please try again."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/reset": {
+      "post": {
+        "tags": [
+          "Administration"
+        ],
+        "operationId": "resetDemoDatabase",
+        "summary": "Reset and seed the demo database",
+        "description": "Admin only. Destructive development/demo utility: clears existing demo\nrecords and recreates the seed data. Do not expose this operation in a\nproduction deployment.\n",
+        "x-required-roles": [
+          "Admin"
+        ],
+        "responses": {
+          "200": {
+            "description": "Demo database reset and seed completed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminResetResult"
+                },
+                "example": {
+                  "reset": true,
+                  "seeded_products": 12,
+                  "seeded_users": 3,
+                  "seeded_movements": 25
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    }
+  },
   "components": {
     "securitySchemes": {
       "bearerAuth": {
         "type": "http",
         "scheme": "bearer",
-        "bearerFormat": "JWT"
+        "bearerFormat": "JWT",
+        "description": "JWT access token returned by `/auth/login`."
+      }
+    },
+    "parameters": {
+      "ProductId": {
+        "name": "product_id",
+        "in": "path",
+        "required": true,
+        "description": "Product UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "example": "9c4db0a1-3e25-4a3a-9a42-1a4d8d0f1101"
+      },
+      "OrderId": {
+        "name": "order_id",
+        "in": "path",
+        "required": true,
+        "description": "Order UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "example": "d5b9f4e2-7ca3-4e60-9f21-5d7a8b330401"
+      },
+      "Search": {
+        "name": "search",
+        "in": "query",
+        "description": "Case-insensitive search across product name and SKU.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "example": "paper"
+      },
+      "Page": {
+        "name": "page",
+        "in": "query",
+        "description": "1-based page number.",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 1
+        },
+        "example": 1
+      },
+      "PageSize": {
+        "name": "page_size",
+        "in": "query",
+        "description": "Number of records per page.",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 20
+        },
+        "example": 20
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Request could not be processed due to malformed or unsupported input.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            },
+            "example": {
+              "code": "bad_request",
+              "message": "The request could not be processed."
+            }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "Missing, expired, or invalid authentication token or credentials.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            },
+            "example": {
+              "code": "unauthorized",
+              "message": "Authentication is required to access this resource."
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "Authenticated user does not have permission to perform this operation.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            },
+            "example": {
+              "code": "forbidden",
+              "message": "Your role does not have permission to perform this operation.",
+              "details": {
+                "required_roles": [
+                  "Admin",
+                  "Manager"
+                ],
+                "current_role": "Warehouse Staff"
+              }
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "Requested resource does not exist.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            },
+            "example": {
+              "code": "not_found",
+              "message": "The requested resource was not found."
+            }
+          }
+        }
+      },
+      "ValidationError": {
+        "description": "Request body, query parameter, or business-rule validation failed.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            },
+            "example": {
+              "code": "validation_error",
+              "message": "One or more fields are invalid.",
+              "details": {
+                "fields": {
+                  "quantity": "Quantity must be greater than zero."
+                }
+              }
+            }
+          }
+        }
+      },
+      "TooManyRequests": {
+        "description": "Rate limit exceeded.",
+        "headers": {
+          "Retry-After": {
+            "description": "Number of seconds to wait before retrying.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            },
+            "example": {
+              "code": "rate_limit_exceeded",
+              "message": "Too many login attempts. Try again later."
+            }
+          }
+        }
+      },
+      "ServiceUnavailable": {
+        "description": "Service is temporarily unavailable.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            },
+            "example": {
+              "code": "service_unavailable",
+              "message": "The service is temporarily unavailable. Please try again."
+            }
+          }
+        }
       }
     },
     "schemas": {
       "ApiError": {
         "type": "object",
-        "required": ["code", "message"],
+        "required": [
+          "code",
+          "message"
+        ],
         "properties": {
-          "code": { "type": "string" },
-          "message": { "type": "string" },
-          "details": { "type": "object", "additionalProperties": true }
-        }
+          "code": {
+            "type": "string",
+            "description": "Stable machine-readable error identifier.",
+            "examples": [
+              "validation_error",
+              "unauthorized",
+              "not_found"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "description": "Human-readable explanation suitable for display or logging."
+          },
+          "details": {
+            "type": "object",
+            "description": "Optional field errors or contextual values.",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": false
       },
-      "Role": { "type": "string", "enum": ["Admin", "Manager", "Warehouse Staff"] },
-      "MovementType": { "type": "string", "enum": ["IN", "OUT", "ADJUSTMENT"] },
+      "Role": {
+        "type": "string",
+        "enum": [
+          "Admin",
+          "Manager",
+          "Warehouse Staff"
+        ]
+      },
+      "MovementType": {
+        "type": "string",
+        "enum": [
+          "IN",
+          "OUT",
+          "ADJUSTMENT"
+        ],
+        "description": "IN adds stock, OUT removes stock, and ADJUSTMENT records a stock correction."
+      },
       "OrderStatus": {
         "type": "string",
-        "enum": ["Pending", "Approved", "Ordered", "Received", "Partially Received", "Rejected", "Cancelled"]
+        "enum": [
+          "Pending",
+          "Approved",
+          "Ordered",
+          "Received",
+          "Partially Received",
+          "Rejected",
+          "Cancelled"
+        ]
+      },
+      "Health": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok"
+          }
+        }
       },
       "User": {
         "type": "object",
-        "required": ["id", "name", "email", "role"],
+        "required": [
+          "id",
+          "name",
+          "email",
+          "role"
+        ],
         "properties": {
-          "id": { "type": "string", "format": "uuid" },
-          "name": { "type": "string" },
-          "email": { "type": "string", "format": "email" },
-          "role": { "$ref": "#/components/schemas/Role" }
-        }
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          }
+        },
+        "additionalProperties": false
+      },
+      "LoginRequest": {
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "writeOnly": true,
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "LoginResponse": {
+        "type": "object",
+        "required": [
+          "access_token",
+          "token_type",
+          "user"
+        ],
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "description": "JWT access token."
+          },
+          "token_type": {
+            "type": "string",
+            "const": "bearer"
+          },
+          "user": {
+            "$ref": "#/components/schemas/User"
+          }
+        },
+        "additionalProperties": false
       },
       "Product": {
         "type": "object",
-        "required": ["id", "name", "sku", "unit", "minimum_stock", "target_stock", "supplier_name", "unit_cost", "current_stock", "created_at", "updated_at"],
+        "required": [
+          "id",
+          "name",
+          "sku",
+          "unit",
+          "minimum_stock",
+          "target_stock",
+          "supplier_name",
+          "unit_cost",
+          "current_stock",
+          "created_at",
+          "updated_at"
+        ],
         "properties": {
-          "id": { "type": "string", "format": "uuid" },
-          "name": { "type": "string" },
-          "sku": { "type": "string" },
-          "unit": { "type": "string", "examples": ["pcs", "box", "kg"] },
-          "minimum_stock": { "type": "integer", "minimum": 0 },
-          "target_stock": { "type": "integer", "minimum": 0 },
-          "supplier_name": { "type": "string" },
-          "unit_cost": { "type": "number", "minimum": 0 },
-          "current_stock": { "type": "integer" },
-          "created_at": { "type": "string", "format": "date-time" },
-          "updated_at": { "type": "string", "format": "date-time" }
-        }
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 150
+          },
+          "sku": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "examples": [
+              "pcs",
+              "box",
+              "kg",
+              "ream",
+              "roll"
+            ]
+          },
+          "minimum_stock": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "target_stock": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "supplier_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 150
+          },
+          "unit_cost": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Cost per unit in the business's configured currency."
+          },
+          "current_stock": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Current on-hand stock quantity."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
       },
-      "ProductInput": {
+      "ProductCreate": {
         "type": "object",
-        "required": ["name", "sku", "unit", "minimum_stock", "target_stock", "supplier_name", "unit_cost"],
+        "required": [
+          "name",
+          "sku",
+          "unit",
+          "minimum_stock",
+          "target_stock",
+          "supplier_name",
+          "unit_cost"
+        ],
         "properties": {
-          "name": { "type": "string" },
-          "sku": { "type": "string" },
-          "unit": { "type": "string" },
-          "minimum_stock": { "type": "integer", "minimum": 0 },
-          "target_stock": { "type": "integer", "minimum": 0 },
-          "supplier_name": { "type": "string" },
-          "unit_cost": { "type": "number", "minimum": 0 }
-        }
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 150
+          },
+          "sku": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "examples": [
+              "pcs",
+              "box",
+              "kg",
+              "ream",
+              "roll"
+            ]
+          },
+          "minimum_stock": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "target_stock": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "supplier_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 150
+          },
+          "unit_cost": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "ProductUpdate": {
+        "type": "object",
+        "minProperties": 1,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 150
+          },
+          "sku": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minimum_stock": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "target_stock": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "supplier_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 150
+          },
+          "unit_cost": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
       },
       "StockMovement": {
         "type": "object",
-        "required": ["id", "product_id", "product_name", "product_sku", "quantity", "movement_type", "user_id", "user_name", "note", "timestamp"],
+        "required": [
+          "id",
+          "product_id",
+          "product_name",
+          "product_sku",
+          "quantity",
+          "movement_type",
+          "user_id",
+          "user_name",
+          "note",
+          "timestamp"
+        ],
         "properties": {
-          "id": { "type": "string", "format": "uuid" },
-          "product_id": { "type": "string", "format": "uuid" },
-          "product_name": { "type": "string" },
-          "product_sku": { "type": "string" },
-          "quantity": { "type": "integer" },
-          "movement_type": { "$ref": "#/components/schemas/MovementType" },
-          "user_id": { "type": "string", "format": "uuid" },
-          "user_name": { "type": "string" },
-          "note": { "type": ["string", "null"] },
-          "timestamp": { "type": "string", "format": "date-time" }
-        }
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "product_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "product_name": {
+            "type": "string"
+          },
+          "product_sku": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer",
+            "not": {
+              "const": 0
+            },
+            "description": "Positive whole number for IN/OUT; signed nonzero delta for ADJUSTMENT."
+          },
+          "movement_type": {
+            "$ref": "#/components/schemas/MovementType"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "user_name": {
+            "type": "string"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "movement_type": {
+                  "enum": [
+                    "IN",
+                    "OUT"
+                  ]
+                }
+              },
+              "required": [
+                "movement_type"
+              ]
+            },
+            "then": {
+              "properties": {
+                "quantity": {
+                  "minimum": 1
+                }
+              }
+            }
+          }
+        ],
+        "additionalProperties": false
+      },
+      "StockMovementCreate": {
+        "type": "object",
+        "required": [
+          "product_id",
+          "quantity",
+          "movement_type"
+        ],
+        "properties": {
+          "product_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "integer",
+            "not": {
+              "const": 0
+            },
+            "description": "Positive whole number for IN/OUT; signed nonzero delta for ADJUSTMENT."
+          },
+          "movement_type": {
+            "$ref": "#/components/schemas/MovementType"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "movement_type": {
+                  "enum": [
+                    "IN",
+                    "OUT"
+                  ]
+                }
+              },
+              "required": [
+                "movement_type"
+              ]
+            },
+            "then": {
+              "properties": {
+                "quantity": {
+                  "minimum": 1
+                }
+              }
+            }
+          }
+        ],
+        "additionalProperties": false
+      },
+      "StockMovementResult": {
+        "type": "object",
+        "required": [
+          "movement",
+          "product",
+          "automatic_order"
+        ],
+        "properties": {
+          "movement": {
+            "$ref": "#/components/schemas/StockMovement"
+          },
+          "product": {
+            "$ref": "#/components/schemas/Product"
+          },
+          "automatic_order": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Order"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Automatically created pending reorder, or null when no reorder was triggered."
+          }
+        },
+        "additionalProperties": false
       },
       "Order": {
         "type": "object",
-        "required": ["id", "product_id", "product_name", "product_sku", "quantity", "received_quantity", "unit_cost", "supplier_name", "status", "is_automatic", "created_by", "approved_by", "rejection_note", "created_at", "updated_at", "ordered_at", "received_at"],
+        "required": [
+          "id",
+          "product_id",
+          "product_name",
+          "product_sku",
+          "quantity",
+          "received_quantity",
+          "unit_cost",
+          "supplier_name",
+          "status",
+          "is_automatic",
+          "created_by",
+          "approved_by",
+          "rejection_note",
+          "created_at",
+          "updated_at",
+          "ordered_at",
+          "received_at"
+        ],
         "properties": {
-          "id": { "type": "string", "format": "uuid" },
-          "product_id": { "type": "string", "format": "uuid" },
-          "product_name": { "type": "string" },
-          "product_sku": { "type": "string" },
-          "quantity": { "type": "integer", "minimum": 1 },
-          "received_quantity": { "type": "integer", "minimum": 0 },
-          "unit_cost": { "type": "number", "minimum": 0 },
-          "supplier_name": { "type": "string" },
-          "status": { "$ref": "#/components/schemas/OrderStatus" },
-          "is_automatic": { "type": "boolean" },
-          "created_by": { "type": "string", "format": "uuid" },
-          "approved_by": { "type": ["string", "null"], "format": "uuid" },
-          "rejection_note": { "type": ["string", "null"] },
-          "created_at": { "type": "string", "format": "date-time" },
-          "updated_at": { "type": "string", "format": "date-time" },
-          "ordered_at": { "type": ["string", "null"], "format": "date-time" },
-          "received_at": { "type": ["string", "null"], "format": "date-time" }
-        }
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "product_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "product_name": {
+            "type": "string"
+          },
+          "product_sku": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "received_quantity": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unit_cost": {
+            "type": "number",
+            "minimum": 0
+          },
+          "supplier_name": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/OrderStatus"
+          },
+          "is_automatic": {
+            "type": "boolean"
+          },
+          "created_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "approved_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "rejection_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ordered_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "received_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "OrderCreate": {
+        "type": "object",
+        "required": [
+          "product_id",
+          "quantity"
+        ],
+        "properties": {
+          "product_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "OrderReject": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "additionalProperties": false
+      },
+      "OrderReceive": {
+        "type": "object",
+        "required": [
+          "received_quantity"
+        ],
+        "properties": {
+          "received_quantity": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "additionalProperties": false
+      },
+      "OrderReceiveResult": {
+        "type": "object",
+        "required": [
+          "order",
+          "shortfall",
+          "current_stock",
+          "delivery_shortfall_id"
+        ],
+        "properties": {
+          "order": {
+            "$ref": "#/components/schemas/Order"
+          },
+          "shortfall": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Difference between ordered quantity and cumulative received quantity after this receipt."
+          },
+          "current_stock": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "delivery_shortfall_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "ID of the recorded delivery shortfall, or null when no shortfall was recorded."
+          }
+        },
+        "additionalProperties": false
       },
       "Shortfall": {
         "type": "object",
-        "required": ["id", "order_id", "product_id", "product_name", "ordered_quantity", "received_quantity", "shortfall_quantity", "recorded_at"],
+        "required": [
+          "id",
+          "order_id",
+          "product_id",
+          "product_name",
+          "ordered_quantity",
+          "received_quantity",
+          "shortfall_quantity",
+          "recorded_at"
+        ],
         "properties": {
-          "id": { "type": "string", "format": "uuid" },
-          "order_id": { "type": "string", "format": "uuid" },
-          "product_id": { "type": "string", "format": "uuid" },
-          "product_name": { "type": "string" },
-          "ordered_quantity": { "type": "integer" },
-          "received_quantity": { "type": "integer" },
-          "shortfall_quantity": { "type": "integer" },
-          "recorded_at": { "type": "string", "format": "date-time" }
-        }
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "order_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "product_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "product_name": {
+            "type": "string"
+          },
+          "ordered_quantity": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "received_quantity": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "shortfall_quantity": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "recorded_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
       },
       "PaginatedProducts": {
         "type": "object",
-        "required": ["items", "total", "page", "page_size"],
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
         "properties": {
-          "items": { "type": "array", "items": { "$ref": "#/components/schemas/Product" } },
-          "total": { "type": "integer" },
-          "page": { "type": "integer" },
-          "page_size": { "type": "integer" }
-        }
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Product"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "additionalProperties": false
       },
       "PaginatedMovements": {
         "type": "object",
-        "required": ["items", "total", "page", "page_size"],
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
         "properties": {
-          "items": { "type": "array", "items": { "$ref": "#/components/schemas/StockMovement" } },
-          "total": { "type": "integer" },
-          "page": { "type": "integer" },
-          "page_size": { "type": "integer" }
-        }
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StockMovement"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "additionalProperties": false
       },
       "PaginatedOrders": {
         "type": "object",
-        "required": ["items", "total", "page", "page_size"],
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
         "properties": {
-          "items": { "type": "array", "items": { "$ref": "#/components/schemas/Order" } },
-          "total": { "type": "integer" },
-          "page": { "type": "integer" },
-          "page_size": { "type": "integer" }
-        }
-      }
-    },
-    "responses": {
-      "Unauthorized": {
-        "description": "Missing or invalid authentication",
-        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } } }
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Order"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "additionalProperties": false
       },
-      "Forbidden": {
-        "description": "Authenticated role cannot perform this operation",
-        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } } }
+      "MovementChartPoint": {
+        "type": "object",
+        "required": [
+          "date",
+          "in_quantity",
+          "out_quantity"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "in_quantity": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "out_quantity": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
       },
-      "ValidationError": {
-        "description": "Request or business validation failed",
-        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } } }
+      "Dashboard": {
+        "type": "object",
+        "required": [
+          "low_stock_count",
+          "pending_approval_count",
+          "delivery_shortfall_count",
+          "total_inventory_value",
+          "recent_movements",
+          "movement_chart"
+        ],
+        "properties": {
+          "low_stock_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "pending_approval_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "delivery_shortfall_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "total_inventory_value": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Sum of current stock multiplied by unit cost, in the configured business currency."
+          },
+          "recent_movements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StockMovement"
+            }
+          },
+          "movement_chart": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MovementChartPoint"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "AIChatRequest": {
+        "type": "object",
+        "required": [
+          "message"
+        ],
+        "properties": {
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "additionalProperties": false
+      },
+      "AIChatResponse": {
+        "type": "object",
+        "required": [
+          "answer",
+          "supporting_data"
+        ],
+        "properties": {
+          "answer": {
+            "type": "string"
+          },
+          "supporting_data": {
+            "type": "object",
+            "description": "Structured records or aggregate values used to ground the answer.",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "TopMovingProduct": {
+        "type": "object",
+        "required": [
+          "product_id",
+          "product_name",
+          "movement_quantity"
+        ],
+        "properties": {
+          "product_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "product_name": {
+            "type": "string"
+          },
+          "movement_quantity": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Total quantity moved during the summary's calculation window."
+          }
+        },
+        "additionalProperties": false
+      },
+      "AISummary": {
+        "type": "object",
+        "required": [
+          "summary",
+          "low_stock_products",
+          "pending_orders",
+          "recent_shortfalls",
+          "top_moving_products"
+        ],
+        "properties": {
+          "summary": {
+            "type": "string"
+          },
+          "low_stock_products": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Product"
+            }
+          },
+          "pending_orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Order"
+            }
+          },
+          "recent_shortfalls": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Shortfall"
+            }
+          },
+          "top_moving_products": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TopMovingProduct"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "AdminResetResult": {
+        "type": "object",
+        "required": [
+          "reset",
+          "seeded_products",
+          "seeded_users",
+          "seeded_movements"
+        ],
+        "properties": {
+          "reset": {
+            "type": "boolean",
+            "const": true
+          },
+          "seeded_products": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "seeded_users": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "seeded_movements": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
       }
     }
-  },
-  "security": [{ "bearerAuth": [] }],
-  "paths": {
-    "/auth/login": {
-      "post": {
-        "security": [],
-        "summary": "Login",
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["email", "password"], "properties": { "email": { "type": "string", "format": "email" }, "password": { "type": "string" } } } } } },
-        "responses": {
-          "200": { "description": "Authenticated", "content": { "application/json": { "schema": { "type": "object", "required": ["access_token", "token_type", "user"], "properties": { "access_token": { "type": "string" }, "token_type": { "type": "string", "enum": ["bearer"] }, "user": { "$ref": "#/components/schemas/User" } } } } } },
-          "401": { "$ref": "#/components/responses/Unauthorized" }
-        }
-      }
-    },
-    "/auth/logout": { "post": { "summary": "Logout", "responses": { "204": { "description": "Logged out" } } } },
-    "/auth/me": { "get": { "summary": "Current user", "responses": { "200": { "description": "Current user", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/User" } } } }, "401": { "$ref": "#/components/responses/Unauthorized" } } } },
-    "/health": { "get": { "security": [], "summary": "Health", "responses": { "200": { "description": "OK", "content": { "application/json": { "schema": { "type": "object", "required": ["status"], "properties": { "status": { "type": "string", "enum": ["ok"] } } } } } } } } },
-    "/products": {
-      "get": { "summary": "List products", "parameters": [{ "name": "search", "in": "query", "schema": { "type": "string" } }, { "name": "page", "in": "query", "schema": { "type": "integer", "default": 1 } }, { "name": "page_size", "in": "query", "schema": { "type": "integer", "default": 20 } }], "responses": { "200": { "description": "Products", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PaginatedProducts" } } } } } },
-      "post": { "summary": "Create product", "description": "Admin and Manager only", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductInput" } } } }, "responses": { "201": { "description": "Created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Product" } } } }, "403": { "$ref": "#/components/responses/Forbidden" }, "422": { "$ref": "#/components/responses/ValidationError" } } }
-    },
-    "/products/{product_id}": {
-      "parameters": [{ "name": "product_id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
-      "get": { "summary": "Product detail", "responses": { "200": { "description": "Product", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Product" } } } }, "404": { "description": "Not found", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } } } } } },
-      "patch": { "summary": "Edit product", "description": "Admin and Manager only", "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "properties": { "name": { "type": "string" }, "sku": { "type": "string" }, "unit": { "type": "string" }, "minimum_stock": { "type": "integer", "minimum": 0 }, "target_stock": { "type": "integer", "minimum": 0 }, "supplier_name": { "type": "string" }, "unit_cost": { "type": "number", "minimum": 0 } } } } } }, "responses": { "200": { "description": "Updated", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Product" } } } }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "description": "Not found" } } }
-    },
-    "/stock-movements": {
-      "get": { "summary": "Movement history", "parameters": [{ "name": "product_id", "in": "query", "schema": { "type": "string", "format": "uuid" } }, { "name": "date_from", "in": "query", "schema": { "type": "string", "format": "date-time" } }, { "name": "date_to", "in": "query", "schema": { "type": "string", "format": "date-time" } }, { "name": "type", "in": "query", "schema": { "$ref": "#/components/schemas/MovementType" } }, { "name": "page", "in": "query", "schema": { "type": "integer", "default": 1 } }, { "name": "page_size", "in": "query", "schema": { "type": "integer", "default": 20 } }], "responses": { "200": { "description": "Movements", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PaginatedMovements" } } } } } },
-      "post": { "summary": "Record stock movement", "description": "Admin, Manager, and Warehouse Staff. OUT automatically creates a pending reorder if stock reaches minimum and no open order exists.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["product_id", "quantity", "movement_type"], "properties": { "product_id": { "type": "string", "format": "uuid" }, "quantity": { "type": "integer" }, "movement_type": { "$ref": "#/components/schemas/MovementType" }, "note": { "type": "string" } } } } } }, "responses": { "201": { "description": "Movement recorded", "content": { "application/json": { "schema": { "type": "object", "required": ["movement", "product", "automatic_order"], "properties": { "movement": { "$ref": "#/components/schemas/StockMovement" }, "product": { "$ref": "#/components/schemas/Product" }, "automatic_order": { "type": ["object", "null"], "oneOf": [{ "$ref": "#/components/schemas/Order" }, { "type": "null" }] } } } } } }, "422": { "$ref": "#/components/responses/ValidationError" } } }
-    },
-    "/orders": {
-      "get": { "summary": "List orders", "parameters": [{ "name": "status", "in": "query", "schema": { "$ref": "#/components/schemas/OrderStatus" } }, { "name": "product_id", "in": "query", "schema": { "type": "string", "format": "uuid" } }, { "name": "page", "in": "query", "schema": { "type": "integer", "default": 1 } }, { "name": "page_size", "in": "query", "schema": { "type": "integer", "default": 20 } }], "responses": { "200": { "description": "Orders", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PaginatedOrders" } } } } } },
-      "post": { "summary": "Create manual reorder", "description": "Admin and Warehouse Staff may draft. Manager may also draft and approve according to role permissions.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["product_id", "quantity"], "properties": { "product_id": { "type": "string", "format": "uuid" }, "quantity": { "type": "integer", "minimum": 1 } } } } } }, "responses": { "201": { "description": "Pending order", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Order" } } } }, "422": { "$ref": "#/components/responses/ValidationError" } } }
-    },
-    "/orders/{order_id}": { "parameters": [{ "name": "order_id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }], "get": { "summary": "Order detail", "responses": { "200": { "description": "Order", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Order" } } } }, "404": { "description": "Not found" } } } },
-    "/orders/{order_id}/approve": { "parameters": [{ "name": "order_id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }], "post": { "summary": "Approve order", "description": "Admin and Manager only", "responses": { "200": { "description": "Approved", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Order" } } } }, "403": { "$ref": "#/components/responses/Forbidden" }, "422": { "$ref": "#/components/responses/ValidationError" } } } },
-    "/orders/{order_id}/reject": { "parameters": [{ "name": "order_id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }], "post": { "summary": "Reject order", "description": "Admin and Manager only", "requestBody": { "content": { "application/json": { "schema": { "type": "object", "properties": { "note": { "type": "string" } } } } } }, "responses": { "200": { "description": "Rejected", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Order" } } } }, "403": { "$ref": "#/components/responses/Forbidden" }, "422": { "$ref": "#/components/responses/ValidationError" } } } },
-    "/orders/{order_id}/ordered": { "parameters": [{ "name": "order_id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }], "post": { "summary": "Mark order ordered", "description": "Admin and Manager only", "responses": { "200": { "description": "Ordered", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Order" } } } }, "403": { "$ref": "#/components/responses/Forbidden" }, "422": { "$ref": "#/components/responses/ValidationError" } } } },
-    "/orders/{order_id}/receive": { "parameters": [{ "name": "order_id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }], "post": { "summary": "Receive goods", "description": "Adds received quantity to inventory. Detects and records any shortfall.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["received_quantity"], "properties": { "received_quantity": { "type": "integer", "minimum": 1 }, "note": { "type": "string" } } } } } }, "responses": { "200": { "description": "Goods received", "content": { "application/json": { "schema": { "type": "object", "required": ["order", "shortfall", "current_stock", "delivery_shortfall_id"], "properties": { "order": { "$ref": "#/components/schemas/Order" }, "shortfall": { "type": "integer", "minimum": 0 }, "current_stock": { "type": "integer" }, "delivery_shortfall_id": { "type": ["string", "null"], "format": "uuid" } } } } } }, "422": { "$ref": "#/components/responses/ValidationError" } } } },
-    "/orders/{order_id}/cancel": { "parameters": [{ "name": "order_id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }], "post": { "summary": "Cancel order", "responses": { "200": { "description": "Cancelled", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Order" } } } }, "422": { "$ref": "#/components/responses/ValidationError" } } } },
-    "/dashboard": { "get": { "summary": "Dashboard metrics", "responses": { "200": { "description": "Dashboard", "content": { "application/json": { "schema": { "type": "object", "required": ["low_stock_count", "pending_approval_count", "delivery_shortfall_count", "total_inventory_value", "recent_movements", "movement_chart"], "properties": { "low_stock_count": { "type": "integer" }, "pending_approval_count": { "type": "integer" }, "delivery_shortfall_count": { "type": "integer" }, "total_inventory_value": { "type": "number" }, "recent_movements": { "type": "array", "items": { "$ref": "#/components/schemas/StockMovement" } }, "movement_chart": { "type": "array", "items": { "type": "object", "required": ["date", "in_quantity", "out_quantity"], "properties": { "date": { "type": "string", "format": "date" }, "in_quantity": { "type": "integer" }, "out_quantity": { "type": "integer" } } } } } } } } } } } },
-    "/ai/chat": { "post": { "summary": "AI inventory chat", "description": "Uses only approved shared inventory query functions; never arbitrary SQL.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["message"], "properties": { "message": { "type": "string", "minLength": 1 } } } } } }, "responses": { "200": { "description": "Answer", "content": { "application/json": { "schema": { "type": "object", "required": ["answer", "supporting_data"], "properties": { "answer": { "type": "string" }, "supporting_data": { "type": "object", "additionalProperties": true } } } } } } } } },
-    "/ai/summary": { "get": { "summary": "Generate business summary", "responses": { "200": { "description": "Summary with supporting records", "content": { "application/json": { "schema": { "type": "object", "required": ["summary", "low_stock_products", "pending_orders", "recent_shortfalls", "top_moving_products"], "properties": { "summary": { "type": "string" }, "low_stock_products": { "type": "array", "items": { "$ref": "#/components/schemas/Product" } }, "pending_orders": { "type": "array", "items": { "$ref": "#/components/schemas/Order" } }, "recent_shortfalls": { "type": "array", "items": { "$ref": "#/components/schemas/Shortfall" } }, "top_moving_products": { "type": "array", "items": { "type": "object", "required": ["product_id", "product_name", "movement_quantity"], "properties": { "product_id": { "type": "string", "format": "uuid" }, "product_name": { "type": "string" }, "movement_quantity": { "type": "integer" } } } } } } } } } } } },
-    "/admin/reset": { "post": { "summary": "Reset and seed demo database", "description": "Admin only", "responses": { "200": { "description": "Reset complete", "content": { "application/json": { "schema": { "type": "object", "required": ["reset", "seeded_products", "seeded_users", "seeded_movements"], "properties": { "reset": { "type": "boolean", "enum": [true] }, "seeded_products": { "type": "integer" }, "seeded_users": { "type": "integer" }, "seeded_movements": { "type": "integer" } } } } } }, "403": { "$ref": "#/components/responses/Forbidden" } } } }
   }
 }

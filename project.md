@@ -30,14 +30,14 @@ Use a clean, modular architecture. Avoid unnecessary abstractions and overengine
 ### A. Authentication & Roles
 Implement:
 - Login and logout.
-- Three predefined roles: Admin, Manager, Warehouse Staff.
+- Three predefined roles: Admin, Manager, staff.
 - Backend-enforced role permissions.
 - Seed three demo accounts.
 
 Permissions:
 - Admin: Full access.
 - Manager: Manage products, stock, orders and approvals.
-- Warehouse Staff: Record stock movements, create orders and receive goods, but cannot approve orders.
+- staff: Record stock movements, create orders and receive goods, but cannot approve orders.
 
 ### B. Product Management
 Implement:
@@ -213,7 +213,7 @@ Provide a simple database reset and reseed command.
 
 The application is complete when this scenario works without manual database modifications:
 
-1. Login as Warehouse Staff.
+1. Login as staff.
 2. Record a sale.
 3. Stock falls below the minimum.
 4. A reorder request appears automatically.
@@ -226,7 +226,7 @@ The application is complete when this scenario works without manual database mod
 11. Dashboard metrics update.
 12. AI answers questions using the updated database.
 13. Claude can query the same data through MCP.
-14. Warehouse Staff cannot approve an order.
+14. staff cannot approve an order.
 
 ## 8. Execution Instructions
 

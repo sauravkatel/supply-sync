@@ -1,0 +1,7 @@
+import type { FeatureRoute } from "../../http/route.js";
+
+export const authRoutes: readonly FeatureRoute[] = [
+  { method: "POST", path: "/auth/login", operationId: "login", public: true },
+  { method: "POST", path: "/auth/logout", operationId: "logout" },
+  { method: "GET", path: "/auth/me", operationId: "getCurrentUser" },
+];
