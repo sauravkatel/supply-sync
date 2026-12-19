@@ -7,6 +7,7 @@ import { useState } from "react";
 import { api } from "../../lib/api";
 import { DEMO_ACCOUNTS } from "../../lib/mock";
 import { setSession } from "../../lib/session";
+import { formError } from "../../lib/validate";
 import { useCompany } from "../../lib/company";
 import { errMsg } from "../../lib/use-load";
 import { Notice } from "@/components/ds/notice";
@@ -20,6 +21,8 @@ export default function Login() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const bad = formError(e.currentTarget as HTMLFormElement);
+    if (bad) return setError(bad);
     try {
       const r = await api.login({ email, password });
       setSession({ token: r.access_token, user: r.user });
@@ -37,7 +40,7 @@ export default function Login() {
           <h1 className="text-xl font-semibold tracking-tight">Sign in to SupplySync</h1>
           {company ? <p className="text-sm text-muted-foreground">{company}</p> : null}
         </div>
-        <form onSubmit={submit} className="flex w-full flex-col gap-6">
+        <form noValidate onSubmit={submit} className="flex w-full flex-col gap-6">
           <div className="flex flex-col gap-4">
             <Input id="email" label="Email address" type="email" placeholder="you@company.com" autoComplete="email" className="h-11 text-base" value={email} onChange={(e) => setEmail(e.target.value)} required />
             <Input id="pw" label="Password" type="password" placeholder="Password" autoComplete="current-password" className="h-11 text-base" value={password} onChange={(e) => setPassword(e.target.value)} required />

@@ -6,6 +6,7 @@ import { Input } from "@/components/ds/input";
 import { useState } from "react";
 import { api } from "../../lib/api";
 import { setSession } from "../../lib/session";
+import { formError } from "../../lib/validate";
 import { errMsg } from "../../lib/use-load";
 import { Notice } from "@/components/ds/notice";
 
@@ -17,6 +18,8 @@ export default function Signup() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const bad = formError(e.currentTarget as HTMLFormElement);
+    if (bad) return setError(bad);
     try {
       const r = await api.register({ name, email, password });
       setSession({ token: r.access_token, user: r.user });
@@ -33,7 +36,7 @@ export default function Signup() {
           <Logo size={52} />
           <h1 className="text-xl font-semibold tracking-tight">Create your account</h1>
         </div>
-        <form onSubmit={submit} className="flex w-full flex-col gap-6">
+        <form noValidate onSubmit={submit} className="flex w-full flex-col gap-6">
           <div className="flex flex-col gap-4">
             <Input id="name" label="Name" placeholder="Your name" autoComplete="name" className="h-11 text-base" value={name} onChange={(e) => setName(e.target.value)} required />
             <Input id="email" label="Email address" type="email" placeholder="you@company.com" autoComplete="email" className="h-11 text-base" value={email} onChange={(e) => setEmail(e.target.value)} required />

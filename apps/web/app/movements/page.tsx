@@ -75,7 +75,7 @@ function Body() {
     <>
       <LoadError error={products.error ?? moves.error} retry={() => { void products.reload(); void moves.reload(); }} />
       <Card title="Record movement">
-        <form onSubmit={submit} onChange={() => setMsg(undefined)} className="flex flex-col gap-3">
+        <form noValidate onSubmit={submit} onChange={() => setMsg(undefined)} className="flex flex-col gap-3">
           <div className="grid grid-cols-[repeat(auto-fit,minmax(210px,1fr))] items-start gap-3.5 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_minmax(0,.8fr)_minmax(0,1.2fr)_auto]">
             <Select label="Product" value={product_id} onValueChange={setPid} options={products.data?.items.map((p) => ({ value: p.id, label: `${p.name} (${p.current_stock} in stock)` })) ?? []} />
             <Select
