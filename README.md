@@ -51,10 +51,9 @@ docker compose exec -T postgres psql -U supply_sync -d supply_sync < database/in
 The authenticated `GET /api/v1/dashboard` endpoint returns current low-stock,
 pending-approval, delivery-shortfall, and inventory-value metrics, the eight
 most recent stock movements, and daily IN/OUT totals for the last 14 days.
-The API accepts browser requests from `http://localhost:3000` by default; set
-`WEB_ORIGIN` to the exact web origin when running the client elsewhere. For
-multiple web origins, set `WEB_ORIGIN` to a comma-separated list of exact
-origins.
+The API allows browser requests from any origin. Because the wildcard origin
+does not support credentialed browser requests, authenticate with bearer
+tokens rather than cross-origin cookies.
 
 The web client uses `http://localhost:8000/api/v1` by default, so start the API
 and then run `pnpm --filter web dev` to use database-backed login and signup.

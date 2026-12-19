@@ -353,22 +353,12 @@ export function handleApiRequest(
   request: IncomingMessage,
   response: ServerResponse,
 ): void {
-  const origin = request.headers.origin;
-  const allowedOrigins = (
-    "*"
-  )
-    .split(",")
-    .map((allowedOrigin) => allowedOrigin.trim())
-    .filter(Boolean);
-  response.setHeader("vary", "Origin");
-  if (origin && allowedOrigins.includes(origin)) {
-    response.setHeader("access-control-allow-origin", origin);
-    response.setHeader(
-      "access-control-allow-headers",
-      "authorization, content-type",
-    );
-    response.setHeader("access-control-allow-methods", corsAllowedMethods);
-  }
+  response.setHeader("access-control-allow-origin", "*");
+  response.setHeader(
+    "access-control-allow-headers",
+    "authorization, content-type",
+  );
+  response.setHeader("access-control-allow-methods", corsAllowedMethods);
   void handleRequest(request, response).catch((error) => {
     console.error("API request failed.", error);
     if (!response.headersSent) {
