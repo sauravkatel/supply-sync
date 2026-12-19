@@ -1,10 +1,14 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { COMPANY as C, type AiChatResponse, type BusinessSummary } from "@repo/api-contract";
+import type { AiChatResponse, BusinessSummary } from "@repo/api-contract";
 import { readJsonBody, sendJson } from "../auth/auth.js";
 import { AiError, askWithTools, isAiConfigured, writeText, type ToolDeclaration } from "./gemini.js";
+import { getCompanyName } from "../settings/settings.js";
 import * as q from "./queries.js";
 
-const COMPANY = process.env.COMPANY_NAME ?? C.name;
+const company = async () => {
+  const name = await getCompanyName();
+  return name ? ` for ${name}` : "";
+};
 
 const dateArg = (d: string) => ({ type: "STRING" as const, description: d });
 const tools: ToolDeclaration[] = [
@@ -38,8 +42,8 @@ async function run(name: string, args: Record<string, unknown>): Promise<unknown
   }
 }
 
-const system = () =>
-  `You are the inventory assistant for ${COMPANY}, a food and packaging business in Biratnagar, Nepal. Today is ${new Date().toISOString().slice(0, 10)}. ` +
+const system = (co: string) =>
+  `You are the inventory assistant${co}. Today is ${new Date().toISOString().slice(0, 10)}. ` +
   `Money is in Nepali rupees (Rs). Answer only from the results of the functions you call, never from memory, and never invent products, quantities, dates or orders. ` +
   `If a function returns an error or nothing, say so plainly. Call a function whenever the question needs data. Keep answers short and concrete: ` +
   `lead with the answer, then list the products with their numbers. Plain text only, no markdown tables. You can only read data; you cannot change anything.`;
@@ -63,7 +67,7 @@ export async function handleAiChat(request: IncomingMessage, response: ServerRes
   const supporting: Record<string, unknown> = {};
   try {
     const answer = await askWithTools({
-      system: system(), message, tools, run,
+      system: system(await company()), message, tools, run,
       onCall: (name, result) => { supporting[name] = result; },
     });
     sendJson(response, 200, { answer, supporting_data: supporting } satisfies AiChatResponse);
@@ -95,7 +99,7 @@ export async function handleAiSummary(response: ServerResponse): Promise<void> {
     if (isAiConfigured()) {
       try {
         summary = await writeText(
-          `You write short daily briefings for the manager of ${COMPANY}. Use only the data given, never invent figures. Money is in Rs.`,
+          `You write short daily briefings for the manager${await company()}. Use only the data given, never invent figures. Money is in Rs.`,
           `Write a concise business briefing (under 110 words, plain text, no markdown) covering low-stock products, pending approvals, recent delivery shortfalls and top-moving products, and end with the one thing to do first. Data for the last 30 days:\n${JSON.stringify({
             low_stock: low.map((p) => ({ name: p.name, stock: p.current_stock, minimum: p.minimum_stock, target: p.target_stock, supplier: p.supplier_name })),
             pending_orders: pending.map((o) => ({ product: o.product_name, quantity: o.quantity, automatic: o.is_automatic, supplier: o.supplier_name })),

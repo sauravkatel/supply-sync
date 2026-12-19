@@ -7,13 +7,14 @@ import { useState } from "react";
 import { api } from "../../lib/api";
 import { DEMO_ACCOUNTS } from "../../lib/mock";
 import { setSession } from "../../lib/session";
+import { useCompany } from "../../lib/company";
 import { errMsg } from "../../lib/use-load";
 import { Notice } from "@/components/ds/notice";
-import { COMPANY } from "@repo/api-contract";
 import { isRemoteApi } from "../../lib/api";
 
 export default function Login() {
   const [email, setEmail] = useState("");
+  const company = useCompany();
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string>();
 
@@ -34,7 +35,7 @@ export default function Login() {
         <div className="flex flex-col items-center gap-6">
           <Logo size={52} />
           <h1 className="text-xl font-semibold tracking-tight">Sign in to SupplySync</h1>
-          <p className="text-sm text-muted-foreground">{COMPANY.name}</p>
+          {company ? <p className="text-sm text-muted-foreground">{company}</p> : null}
         </div>
         <form onSubmit={submit} className="flex w-full flex-col gap-6">
           <div className="flex flex-col gap-4">

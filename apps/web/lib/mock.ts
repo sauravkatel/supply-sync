@@ -32,10 +32,15 @@ const say = (r: string) => {
   if (/^(PUT|PATCH) \/products\//.test(r)) return "Updated product";
   if (r === "POST /stock-movements") return "Recorded stock movement";
   if (r === "POST /orders") return "Created order";
+  if (r === "POST /auth/role") return "Changed own position";
+  if (r === "POST /users") return "Added member";
+  if (r.startsWith("PATCH /admin/users/")) return "Updated member";
+  if (r === "PATCH /admin/settings") return "Changed company name";
   if (r === "POST /admin/reset") return "Reset data";
   return r;
 };
 const UKEY = "ss-mock-users";
+const CKEY = "ss-mock-company";
 const accounts = (): Acct[] => [...DEMO_ACCOUNTS, ...JSON.parse(localStorage.getItem(UKEY) ?? "[]")];
 
 const OPEN: OrderStatus[] = ["Pending", "Approved", "Ordered"];
@@ -230,9 +235,26 @@ export function handle(method: string, url: string, body: unknown, token: string
     localStorage.setItem(AKEY, JSON.stringify([entry, ...audit()].slice(0, 200)));
     return { access_token: `mock-${a.id}`, token_type: "bearer", user: toUser(a) } satisfies LoginResponse;
   }
+  if (route === "GET /settings") return { company_name: localStorage.getItem(CKEY) ?? "" };
   const acct = accounts().find((a) => `mock-${a.id}` === token);
   if (!acct) throw new ApiFail(401, "unauthorized", "Sign in first");
   const user = toUser(acct);
+  if (route === "POST /auth/role") {
+    const role = (body as { role: Role }).role;
+    const mine = accounts().slice(DEMO_ACCOUNTS.length);
+    if (!mine.some((account) => account.id === acct.id)) {
+      throw new ApiFail(403, "forbidden", "Demo accounts are fixed");
+    }
+    localStorage.setItem(
+      UKEY,
+      JSON.stringify(
+        mine.map((account) =>
+          account.id === acct.id ? { ...account, role } : account,
+        ),
+      ),
+    );
+    return { ...user, role };
+  }
   const can = (...roles: Role[]) => {
     if (!roles.includes(user.role)) throw new ApiFail(403, "forbidden", `${user.role} cannot do this`);
   };
@@ -241,6 +263,37 @@ export function handle(method: string, url: string, body: unknown, token: string
   const run = (): unknown => {
     if (route === "GET /auth/me") return user;
     if (route === "POST /auth/logout") return { ok: true };
+    if (route === "PATCH /admin/settings") {
+      can("Admin");
+      const name = String((body as { company_name?: string }).company_name ?? "").trim().slice(0, 120);
+      localStorage.setItem(CKEY, name);
+      return { company_name: name };
+    }
+    if (route === "GET /users") {
+      can(...MGR);
+      return page(accounts().map(toUser));
+    }
+    if (route === "POST /users") {
+      can("Admin");
+      const b = body as { name: string; email: string; password: string; role: Role };
+      if (b.password.length < 12) throw new ApiFail(422, "validation_error", "Password must contain at least 12 characters.");
+      if (accounts().some((x) => x.email === b.email)) throw new ApiFail(409, "email_taken", "Email already registered");
+      const a: Acct = { id: uid(), name: b.name, email: b.email, role: b.role, password: b.password };
+      localStorage.setItem(UKEY, JSON.stringify([...accounts().slice(DEMO_ACCOUNTS.length), a]));
+      return toUser(a);
+    }
+    const um = path.match(/^\/admin\/users\/([^/]+)$/);
+    if (um && method === "PATCH") {
+      can("Admin");
+      const b = body as { role?: Role; is_active?: boolean };
+      if (um[1] === user.id) throw new ApiFail(409, "conflict", "You cannot change your own access.");
+      const mine = accounts().slice(DEMO_ACCOUNTS.length);
+      const t = mine.find((x) => x.id === um[1]);
+      if (!t) throw new ApiFail(DEMO_ACCOUNTS.some((x) => x.id === um[1]) ? 409 : 404, "conflict", "Demo accounts are fixed.");
+      const next = b.is_active === false ? mine.filter((x) => x.id !== t.id) : mine.map((x) => (x.id === t.id && b.role ? { ...x, role: b.role } : x));
+      localStorage.setItem(UKEY, JSON.stringify(next));
+      return { ...toUser(t), role: b.role ?? t.role, is_active: b.is_active ?? true };
+    }
     if (route === "GET /products") return page(db.products.map((p) => withStock(db, p)).sort((a, b) => a.name.localeCompare(b.name)));
     if (route === "POST /products") {
       can(...MGR);

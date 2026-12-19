@@ -231,10 +231,3 @@ export interface AdminOverview {
   delivery_shortfalls: number;
   total_inventory_value: number;
 }
-
-/** The demo business SupplySync is set up for. */
-export const COMPANY = {
-  name: "Morang Bakery Pvt. Ltd.",
-  short: "Morang Bakery",
-  location: "Biratnagar, Koshi",
-} as const;

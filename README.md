@@ -116,4 +116,4 @@ existing seeded records when run again, and is disabled when
 
 ## AI assistant
 
-`POST /ai/chat` and `GET /ai/summary` call Gemini. Set `GEMINI_API_KEY` in `.env` (optional: `GEMINI_MODEL`, default `gemini-2.5-flash`; `COMPANY_NAME`). Without a key both return 503 `ai_not_configured`.
+`POST /ai/chat` and `GET /ai/summary` call Gemini. Set `GEMINI_API_KEY` in `.env` (optional: `GEMINI_MODEL`, default `gemini-2.5-flash`). Without a key both return 503 `ai_not_configured`.

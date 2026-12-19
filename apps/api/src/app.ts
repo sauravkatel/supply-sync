@@ -52,6 +52,8 @@ import {
   handleUpdateProduct,
 } from "./modules/products/products.js";
 import { productRoutes } from "./modules/products/routes.js";
+import { handleGetSettings, handleUpdateSettings } from "./modules/settings/settings.js";
+import { settingsRoutes } from "./modules/settings/routes.js";
 import { systemRoutes } from "./modules/system/routes.js";
 import { handleGetHealth } from "./modules/system/system.js";
 import { userRoutes } from "./modules/users/routes.js";
@@ -73,6 +75,7 @@ const featureRoutes: readonly FeatureRoute[] = [
   ...aiRoutes,
   ...administrationRoutes,
   ...userRoutes,
+  ...settingsRoutes,
 ];
 
 interface RegisteredRoute extends FeatureRoute {
@@ -287,6 +290,16 @@ async function handleRequest(
 
   if (route.operationId === "getHealth") {
     await handleGetHealth(response);
+    return;
+  }
+
+  if (route.operationId === "getSettings") {
+    await handleGetSettings(response);
+    return;
+  }
+
+  if (route.operationId === "updateSettings") {
+    await handleUpdateSettings(request, response);
     return;
   }
 

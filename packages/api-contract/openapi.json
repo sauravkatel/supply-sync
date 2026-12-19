@@ -62,6 +62,55 @@
     }
   ],
   "paths": {
+    "/settings": {
+      "get": {
+        "tags": ["Administration"],
+        "operationId": "getSettings",
+        "summary": "Get public settings",
+        "description": "Public. Returns the company name shown in the app, or an empty string.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Settings.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Settings" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/settings": {
+      "patch": {
+        "tags": ["Administration"],
+        "operationId": "updateSettings",
+        "summary": "Update settings",
+        "description": "Admin-only. Sets the company name.",
+        "x-required-roles": ["Admin"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/Settings" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated settings.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Settings" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "422": { "$ref": "#/components/responses/ValidationError" }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": ["System"],
@@ -2035,6 +2084,14 @@
           "Rejected",
           "Cancelled"
         ]
+      },
+      "Settings": {
+        "type": "object",
+        "required": ["company_name"],
+        "properties": {
+          "company_name": { "type": "string", "maxLength": 120 }
+        },
+        "additionalProperties": false
       },
       "Health": {
         "type": "object",

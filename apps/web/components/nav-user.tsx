@@ -1,7 +1,7 @@
 "use client";
 
 import type { User } from "@repo/api-contract";
-import { Check, FireSimple, CaretUp as ChevronUp, SignOut as LogOut, Monitor, Moon, Palette, Sun, Users } from "@phosphor-icons/react";
+import { Check, FireSimple, Gear, CaretUp as ChevronUp, SignOut as LogOut, Monitor, Moon, Palette, Sun, Users } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import {
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { api, isRemoteApi } from "@/lib/api";
+import { SettingsDialog } from "@/components/settings-dialog";
 import { DEMO_ACCOUNTS } from "@/lib/mock";
 import { setSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
@@ -47,6 +48,7 @@ function Face({ user, className }: { user: User; className?: string }) {
 export function NavUser({ user, onSignOut }: { user: User; onSignOut: () => void }) {
   const [theme, setTheme] = useState<Theme>("system");
   const [copied, setCopied] = useState(false);
+  const [settings, setSettings] = useState(false);
   const [switching, setSwitching] = useState<string>();
   useEffect(() => {
     try {
@@ -80,6 +82,7 @@ export function NavUser({ user, onSignOut }: { user: User; onSignOut: () => void
     }
   };
   return (
+    <>
     <SidebarMenu>
       <SidebarMenuItem>
         <DropdownMenu>
@@ -151,11 +154,15 @@ export function NavUser({ user, onSignOut }: { user: User; onSignOut: () => void
                     title={label}
                     className="size-7 min-w-7 rounded-md px-0 text-neutral-500 transition-colors hover:bg-transparent hover:text-foreground data-[state=on]:bg-accent data-[state=on]:text-foreground data-[state=on]:hover:bg-accent"
                   >
-                    <Icon />
+                    <Icon weight="bold" />
                   </ToggleGroupItem>
                 ))}
               </ToggleGroup>
             </div>
+            <DropdownMenuItem className={ROW} onSelect={() => setSettings(true)}>
+              <Gear />
+              Settings
+            </DropdownMenuItem>
             <DropdownMenuSeparator className="mx-1" />
             <DropdownMenuItem variant="destructive" className="h-9 gap-3 rounded-lg px-3 text-sm [&_svg]:size-4" onSelect={onSignOut}>
               <LogOut />
@@ -165,5 +172,7 @@ export function NavUser({ user, onSignOut }: { user: User; onSignOut: () => void
         </DropdownMenu>
       </SidebarMenuItem>
     </SidebarMenu>
+    <SettingsDialog user={user} open={settings} onOpenChange={setSettings} />
+    </>
   );
 }
