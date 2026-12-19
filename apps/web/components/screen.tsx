@@ -3,6 +3,7 @@
 import type { User } from "@repo/api-contract";
 import { Logo } from "@repo/ui/icon";
 import { Truck, ListChecks, UsersThree, ChartLineUp, ClipboardText as ClipboardList, Plus, SquaresFour as LayoutDashboard, Package, Sparkle as Sparkles, ArrowsLeftRight as ArrowLeftRight } from "@phosphor-icons/react";
+import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ds/notice";
@@ -29,6 +30,9 @@ const nav: { href: string; label: string; Icon: typeof Package; roles?: User["ro
   { href: "/audit", label: "Audit log", Icon: ListChecks, roles: ["Admin", "Manager"] },
 ];
 
+// survives client-side navigation so the shell does not blank out between pages
+let shown: User | undefined;
+
 export function Screen({
   href,
   title,
@@ -40,7 +44,7 @@ export function Screen({
   subtitle?: string;
   children: (user: User) => ReactNode;
 }) {
-  const [user, setUser] = useState<User>();
+  const [user, setUser] = useState<User | undefined>(shown);
   const company = useCompany();
   const [authError, setAuthError] = useState<string>();
   useEffect(() => {
@@ -52,11 +56,11 @@ export function Screen({
       return;
     }
 
-    if (session.user) setUser(session.user);
+    if (session.user) setUser((shown = session.user));
     void api.me().then((authenticatedUser) => {
       if (!active) return;
       setSession({ token: session.token, user: authenticatedUser });
-      setUser(authenticatedUser);
+      setUser((shown = authenticatedUser));
     }).catch((error: unknown) => {
       if (!active) return;
       if (error instanceof ApiFail && error.status === 401) {
@@ -103,10 +107,10 @@ export function Screen({
                 {nav.filter((item) => !item.roles || item.roles.includes(user.role)).map(({ href: h, label, Icon }) => (
                   <SidebarMenuItem key={h}>
                     <SidebarMenuButton asChild isActive={h === href} className="h-10 gap-3 px-3 text-[15px] [&>svg]:size-[18px]">
-                      <a href={h}>
+                      <Link href={h}>
                         <Icon />
                         <span>{label}</span>
-                      </a>
+                      </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 ))}
