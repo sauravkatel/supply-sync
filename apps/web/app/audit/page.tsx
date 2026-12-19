@@ -3,9 +3,9 @@
 import { Badge } from "@/components/ds/badge";
 import { Card } from "@/components/ds/card";
 import { DataTable, type Column } from "@/components/ds/data-table";
+import type { AuditEntry } from "@repo/api-contract";
 import { LoadError } from "../../components/load-error";
 import { Screen } from "../../components/screen";
-import type { AuditEntry } from "../../lib/mock";
 import { api } from "../../lib/api";
 import { when } from "../../lib/fmt";
 import { useLoad } from "../../lib/use-load";

@@ -11,7 +11,7 @@ export function useLoad<T>(fn: () => Promise<T>) {
   const reload = useCallback(() => {
     setError(undefined);
     return fn().then(setData, (e: unknown) => setError(errMsg(e)));
-  }, []);
+  }, [fn]);
   useEffect(() => {
     void reload();
   }, [reload]);

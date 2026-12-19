@@ -1,7 +1,7 @@
 "use client";
 
-import type { Role, User } from "@repo/api-contract";
-import { Check, FireSimple, IdentificationBadge, CaretUp as ChevronUp, SignOut as LogOut, Monitor, Moon, Palette, Sun, Users } from "@phosphor-icons/react";
+import type { User } from "@repo/api-contract";
+import { Check, FireSimple, CaretUp as ChevronUp, SignOut as LogOut, Monitor, Moon, Palette, Sun, Users } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -11,9 +11,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { api } from "@/lib/api";
+import { api, isRemoteApi } from "@/lib/api";
 import { DEMO_ACCOUNTS } from "@/lib/mock";
-import { getSession, setSession } from "@/lib/session";
+import { setSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
 type Theme = "light" | "dark" | "ember-light" | "system";
@@ -79,16 +79,6 @@ export function NavUser({ user, onSignOut }: { user: User; onSignOut: () => void
       setSwitching(undefined);
     }
   };
-  const setRole = async (role: Role) => {
-    if (role === user.role) return;
-    try {
-      const u = await api.setRole(role);
-      setSession({ token: getSession()!.token, user: u });
-      location.reload();
-    } catch (e) {
-      alert(e instanceof Error ? e.message : "Could not change position");
-    }
-  };
   return (
     <SidebarMenu>
       <SidebarMenuItem>
@@ -123,38 +113,26 @@ export function NavUser({ user, onSignOut }: { user: User; onSignOut: () => void
               </div>
             </div>
             <DropdownMenuSeparator className="mx-1" />
-            <DropdownMenuSub>
-              <DropdownMenuSubTrigger className={ROW}>
-                <Users />
-                Switch account
-              </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent className="w-60 rounded-xl p-1.5 shadow-2xl">
-                {DEMO_ACCOUNTS.map((a) => (
-                  <DropdownMenuItem key={a.id} className="h-12 gap-3 rounded-lg px-3" disabled={a.id === user.id || !!switching} onSelect={(e) => { e.preventDefault(); void switchTo(a); }}>
-                    <Face user={a} className="size-7 text-[10px]" />
-                    <div className="grid min-w-0 flex-1 leading-tight">
-                      <span className="truncate text-sm">{a.name}</span>
-                      <span className="truncate text-xs text-muted-foreground">{switching === a.id ? "Switching…" : a.role}</span>
-                    </div>
-                    {a.id === user.id ? <Check className="size-4 text-neutral-500" /> : null}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
-            <DropdownMenuSub>
-              <DropdownMenuSubTrigger className={ROW}>
-                <IdentificationBadge />
-                Position
-              </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent className="w-52 rounded-xl p-1.5 shadow-2xl">
-                {(["Warehouse Staff", "Manager", "Admin"] as Role[]).map((r) => (
-                  <DropdownMenuItem key={r} className="h-10 gap-3 rounded-lg px-3" onSelect={() => void setRole(r)}>
-                    <span className="flex-1">{r}</span>
-                    {r === user.role ? <Check className="size-4 text-neutral-500" /> : null}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
+            {!isRemoteApi ? (
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger className={ROW}>
+                  <Users />
+                  Switch account
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent className="w-60 rounded-xl p-1.5 shadow-2xl">
+                  {DEMO_ACCOUNTS.map((a) => (
+                    <DropdownMenuItem key={a.id} className="h-12 gap-3 rounded-lg px-3" disabled={a.id === user.id || !!switching} onSelect={(e) => { e.preventDefault(); void switchTo(a); }}>
+                      <Face user={a} className="size-7 text-[10px]" />
+                      <div className="grid min-w-0 flex-1 leading-tight">
+                        <span className="truncate text-sm">{a.name}</span>
+                        <span className="truncate text-xs text-muted-foreground">{switching === a.id ? "Switching…" : a.role}</span>
+                      </div>
+                      {a.id === user.id ? <Check className="size-4 text-neutral-500" /> : null}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+            ) : null}
             <div className={cn("flex items-center rounded-lg px-3 py-1 text-sm", "h-10 gap-3 [&_svg]:size-4")}>
               <Palette className="text-neutral-700 dark:text-neutral-400" />
               <span className="flex-1">Theme</span>

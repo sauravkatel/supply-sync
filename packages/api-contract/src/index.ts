@@ -48,10 +48,24 @@ export interface LoginRequest {
   password: string;
 }
 
+export interface RegisterRequest {
+  name: string;
+  email: string;
+  password: string;
+}
+
 export interface LoginResponse {
   access_token: string;
   token_type: "bearer";
   user: User;
+}
+
+export interface AuditEntry {
+  id: string;
+  at: string;
+  user_name: string;
+  role: Role;
+  action: string;
 }
 
 export interface Product {

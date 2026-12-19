@@ -1,8 +1,15 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import type { LoginRequest, LoginResponse, User } from "@repo/api-contract";
+import { randomUUID } from "node:crypto";
+import type {
+  LoginRequest,
+  LoginResponse,
+  RegisterRequest,
+  User,
+} from "@repo/api-contract";
 import bcrypt from "bcryptjs";
 import { isDatabaseConfigured, query } from "../../database.js";
+import { recordAuditOnSuccess } from "../audit/store.js";
 
 interface TokenPayload {
   sub: string;
@@ -460,4 +467,119 @@ export async function handleLogin(
     user,
   };
   sendJson(response, 200, result);
+}
+
+export async function handleRegister(
+  request: IncomingMessage,
+  response: ServerResponse,
+): Promise<void> {
+  const body = await readJsonBody(request);
+  if (
+    typeof body !== "object" ||
+    body === null ||
+    Array.isArray(body)
+  ) {
+    sendJson(response, 422, {
+      code: "validation_error",
+      message: "One or more fields are invalid.",
+      details: { fields: { body: "Request body must be a JSON object." } },
+    });
+    return;
+  }
+
+  const input = body as Partial<RegisterRequest>;
+  const fields: Record<string, string> = {};
+  if (
+    typeof input.name !== "string" ||
+    input.name.trim().length === 0 ||
+    input.name.trim().length > 150
+  ) {
+    fields.name = "Name must contain between 1 and 150 characters.";
+  }
+  if (
+    typeof input.email !== "string" ||
+    input.email.length > 254 ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email.trim())
+  ) {
+    fields.email = "A valid email address is required.";
+  }
+  if (
+    typeof input.password !== "string" ||
+    input.password.length < 12 ||
+    input.password.length > 128
+  ) {
+    fields.password = "Password must contain between 12 and 128 characters.";
+  }
+  if (
+    Object.keys(body).some(
+      (key) => !["name", "email", "password"].includes(key),
+    )
+  ) {
+    fields.body = "Only name, email, and password are accepted.";
+  }
+  if (Object.keys(fields).length > 0) {
+    sendJson(response, 422, {
+      code: "validation_error",
+      message: "One or more fields are invalid.",
+      details: { fields },
+    });
+    return;
+  }
+  if (!isDatabaseConfigured()) {
+    sendJson(response, 503, {
+      code: "service_unavailable",
+      message: "Authentication service is temporarily unavailable.",
+    });
+    return;
+  }
+
+  const name = input.name!.trim();
+  const email = input.email!.trim().toLowerCase();
+  try {
+    if (await findUserByEmail(email)) {
+      sendJson(response, 409, {
+        code: "email_taken",
+        message: "An account with this email address already exists.",
+      });
+      return;
+    }
+    const passwordHash = await bcrypt.hash(input.password!, 12);
+    const inserted = await query(
+      `insert into public.users (id, name, email, role, password_hash)
+       values ($1, $2, $3, 'Warehouse Staff', $4)
+       returning id`,
+      [randomUUID(), name, email, passwordHash],
+    );
+    const id = String(inserted.rows[0]?.id ?? "");
+    if (!id) {
+      throw new Error("User registration did not return the created user.");
+    }
+
+    const user: User = { id, name, email, role: "Warehouse Staff" };
+    recordAuditOnSuccess(response, user, "Registered account");
+    const result: LoginResponse = {
+      access_token: createAccessToken(user.id),
+      token_type: "bearer",
+      user,
+    };
+    sendJson(response, 201, result);
+  } catch (error) {
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      error.code === "23505"
+    ) {
+      sendJson(response, 409, {
+        code: "email_taken",
+        message: "An account with this email address already exists.",
+      });
+      return;
+    }
+    console.error("User registration failed.", error);
+    sendJson(response, 503, {
+      code: "service_unavailable",
+      message: "Authentication service is temporarily unavailable.",
+    });
+  }
 }

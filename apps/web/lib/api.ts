@@ -1,13 +1,14 @@
 import type {
-  AiChatResponse, BusinessSummary, CreateOrderRequest, CreateProductRequest, CreateStockMovementRequest,
-  DashboardMetrics, LoginRequest, LoginResponse, Order, PaginatedResponse, Product, ReceiveOrderRequest, Role,
-  ReceiveOrderResponse, StockMovement, StockMovementResult, UpdateProductRequest, User,
+  AiChatResponse, AuditEntry, BusinessSummary, CreateOrderRequest, CreateProductRequest, CreateStockMovementRequest,
+  DashboardMetrics, LoginRequest, LoginResponse, Order, PaginatedResponse, Product, ReceiveOrderRequest,
+  ReceiveOrderResponse, RegisterRequest, StockMovement, StockMovementResult, UpdateProductRequest,
 } from "@repo/api-contract";
-import { ApiFail, handle, type AuditEntry } from "./mock";
-import type { Analytics, Customer, CustomerDetail } from "./sales";
+import { ApiFail, handle } from "./mock";
+import { analyticsOf, customerOf, customersOf, type Analytics, type Customer, type CustomerDetail } from "./sales";
 import { getToken } from "./session";
 
 const BASE = process.env.NEXT_PUBLIC_API_URL;
+export const isRemoteApi = Boolean(BASE);
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   const token = getToken();
@@ -23,22 +24,42 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 }
 
 const act = (id: string, a: string, body?: unknown) => call<Order>("POST", `/orders/${id}/${a}`, body);
+const sampleProducts = async () =>
+  (await call<PaginatedResponse<Product>>("GET", "/products?page_size=100")).items;
+const samplePage = <T>(items: T[]): PaginatedResponse<T> => ({
+  items,
+  total: items.length,
+  page: 1,
+  page_size: items.length,
+});
 
 export const api = {
   login: (b: LoginRequest) => call<LoginResponse>("POST", "/auth/login", b),
-  register: (b: { name: string; email: string; password: string; role: Role }) => call<LoginResponse>("POST", "/auth/register", b),
-  setRole: (role: Role) => call<User>("POST", "/auth/role", { role }),
-  audit: () => call<PaginatedResponse<AuditEntry>>("GET", "/audit"),
-  customers: () => call<PaginatedResponse<Customer>>("GET", "/customers"),
-  customer: (id: string) => call<CustomerDetail>("GET", `/customers/${id}`),
-  analytics: () => call<Analytics>("GET", "/analytics"),
+  register: (b: RegisterRequest) => call<LoginResponse>("POST", "/auth/register", b),
+  audit: () => call<PaginatedResponse<AuditEntry>>("GET", "/audit?page_size=100"),
+  customers: async () => samplePage(customersOf(await sampleProducts())),
+  customer: async (id: string) => {
+    const customer = customerOf(await sampleProducts(), id);
+    if (!customer) throw new ApiFail(404, "not_found", "Customer not found");
+    return customer;
+  },
+  analytics: async () => analyticsOf(await sampleProducts()),
   logout: () => call<unknown>("POST", "/auth/logout"),
   products: () => call<PaginatedResponse<Product>>("GET", "/products?page_size=100"),
+  product: (id: string) => call<Product>("GET", `/products/${encodeURIComponent(id)}`),
   createProduct: (b: CreateProductRequest) => call<Product>("POST", "/products", b),
   updateProduct: (id: string, b: UpdateProductRequest) => call<Product>("PATCH", `/products/${id}`, b),
-  movements: () => call<PaginatedResponse<StockMovement>>("GET", "/stock-movements?page_size=100"),
+  movements: (productId?: string) =>
+    call<PaginatedResponse<StockMovement>>(
+      "GET",
+      `/stock-movements?page_size=100${productId ? `&product_id=${encodeURIComponent(productId)}` : ""}`,
+    ),
   createMovement: (b: CreateStockMovementRequest) => call<StockMovementResult>("POST", "/stock-movements", b),
-  orders: () => call<PaginatedResponse<Order>>("GET", "/orders?page_size=100"),
+  orders: (productId?: string) =>
+    call<PaginatedResponse<Order>>(
+      "GET",
+      `/orders?page_size=100${productId ? `&product_id=${encodeURIComponent(productId)}` : ""}`,
+    ),
   createOrder: (b: CreateOrderRequest) => call<Order>("POST", "/orders", b),
   approve: (id: string) => act(id, "approve"),
   reject: (id: string, note?: string) => act(id, "reject", { note }),
@@ -48,5 +69,4 @@ export const api = {
   dashboard: () => call<DashboardMetrics>("GET", "/dashboard"),
   chat: (message: string) => call<AiChatResponse>("POST", "/ai/chat", { message }),
   summary: () => call<BusinessSummary>("GET", "/ai/summary"),
-  reset: () => call<unknown>("POST", "/admin/reset"),
 };

@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "SupplySync API",
-    "version": "1.1.0",
-    "summary": "Inventory, stock movement, procurement, dashboard, user, and administration APIs.",
+    "version": "1.2.0",
+    "summary": "Inventory, stock movement, procurement, dashboard, audit, user, and administration APIs.",
     "description": "OpenAPI contract for the implemented SupplySync API.\n\nAll routes are prefixed with `/api/v1`. Authenticated routes use a JWT bearer\ntoken. Timestamps are ISO 8601 date-time values. Monetary values use the\nbusiness's configured currency; the API does not assume a currency.\n\nIN and OUT movement quantities are positive whole numbers. ADJUSTMENT\nquantities are signed deltas: positive values add stock and negative values\nremove stock. Zero is not a valid movement quantity. Receiving an order\nadds the received quantity to product stock and updates\nthe order's cumulative `received_quantity`.\n",
     "contact": {
       "name": "SupplySync API Team"
@@ -25,7 +25,11 @@
     },
     {
       "name": "Authentication",
-      "description": "Login, logout, and authenticated-user information."
+      "description": "Registration, login, logout, and authenticated-user information."
+    },
+    {
+      "name": "Audit",
+      "description": "Manager and Admin view of successful account-administration and inventory changes."
     },
     {
       "name": "Products",
@@ -185,6 +189,53 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/auth/register": {
+      "post": {
+        "tags": ["Authentication"],
+        "operationId": "register",
+        "summary": "Create a Warehouse Staff account",
+        "description": "Creates an account with the Warehouse Staff role and returns an access token. Public registration cannot assign elevated roles.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Account created and signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Email address is already registered.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           },
           "422": {
             "$ref": "#/components/responses/ValidationError"
@@ -1493,7 +1544,7 @@
         "tags": ["Dashboard"],
         "operationId": "getDashboard",
         "summary": "Get dashboard metrics",
-        "description": "Returns current inventory KPIs, recent stock movements, and daily movement totals.",
+        "description": "Returns current inventory KPIs, recent stock movements, and daily movement totals for the last 14 days.",
         "responses": {
           "200": {
             "description": "Dashboard summary for the authenticated business.",
@@ -1544,6 +1595,46 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/audit": {
+      "get": {
+        "tags": ["Audit"],
+        "operationId": "listAuditEntries",
+        "summary": "List successful changes",
+        "description": "Returns a newest-first, paginated audit log of successful registrations, administration, product, inventory, order, and demo-reset changes. Admins and Managers only.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Audit entries.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedAuditEntries"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
           },
           "503": {
             "$ref": "#/components/responses/ServiceUnavailable"
@@ -2027,6 +2118,56 @@
         },
         "additionalProperties": false
       },
+      "AuditEntry": {
+        "type": "object",
+        "required": ["id", "at", "user_name", "role", "action"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "user_name": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "action": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "PaginatedAuditEntries": {
+        "type": "object",
+        "required": ["items", "total", "page", "page_size"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuditEntry"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "additionalProperties": false
+      },
       "AdminUser": {
         "type": "object",
         "required": ["id", "name", "email", "role", "is_active", "created_at"],
@@ -2197,6 +2338,30 @@
             "format": "password",
             "writeOnly": true,
             "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "RegisterRequest": {
+        "type": "object",
+        "required": ["name", "email", "password"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 150
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "writeOnly": true,
+            "minLength": 12,
+            "maxLength": 128
           }
         },
         "additionalProperties": false
