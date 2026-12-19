@@ -53,6 +53,11 @@ most recent stock movements, and daily IN/OUT totals for the last 14 days.
 The API accepts browser requests from `http://localhost:3000` by default; set
 `WEB_ORIGIN` to the exact web origin when running the client elsewhere.
 
+The web client uses `http://localhost:8000/api/v1` by default, so start the API
+and then run `pnpm --filter web dev` to use database-backed login and signup.
+Set `NEXT_PUBLIC_API_URL` to another API base URL when needed. To use the
+built-in mock data instead, set `NEXT_PUBLIC_API_URL` to an empty string.
+
 The public `POST /api/v1/auth/register` endpoint creates a Warehouse Staff
 account and returns a bearer token. Public signup cannot assign Manager or Admin
 roles. Passwords must contain 12–128 characters.

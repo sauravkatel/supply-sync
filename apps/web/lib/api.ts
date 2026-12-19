@@ -2,12 +2,14 @@ import type {
   AiChatResponse, AuditEntry, BusinessSummary, CreateOrderRequest, CreateProductRequest, CreateStockMovementRequest,
   DashboardMetrics, LoginRequest, LoginResponse, Order, PaginatedResponse, Product, ReceiveOrderRequest,
   ReceiveOrderResponse, RegisterRequest, StockMovement, StockMovementResult, UpdateProductRequest,
+  User,
 } from "@repo/api-contract";
 import { ApiFail, handle } from "./mock";
 import { analyticsOf, customerOf, customersOf, type Analytics, type Customer, type CustomerDetail } from "./sales";
 import { getToken } from "./session";
 
-const BASE = process.env.NEXT_PUBLIC_API_URL;
+const BASE =
+  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
 export const isRemoteApi = Boolean(BASE);
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -36,6 +38,7 @@ const samplePage = <T>(items: T[]): PaginatedResponse<T> => ({
 export const api = {
   login: (b: LoginRequest) => call<LoginResponse>("POST", "/auth/login", b),
   register: (b: RegisterRequest) => call<LoginResponse>("POST", "/auth/register", b),
+  me: () => call<User>("GET", "/auth/me"),
   audit: () => call<PaginatedResponse<AuditEntry>>("GET", "/audit?page_size=100"),
   customers: async () => samplePage(customersOf(await sampleProducts())),
   customer: async (id: string) => {
