@@ -56,11 +56,10 @@ function Body() {
     }
     const form = e.currentTarget;
     const note = String(new FormData(form).get("note") ?? "") || undefined;
-    const t0 = Date.now();
     setBusy(true);
     try {
-      await api.createMovement({ product_id, movement_type: type, quantity: n, note });
-      const auto = (await api.orders()).items.find((o) => o.product_id === product_id && o.is_automatic && Date.parse(o.created_at) >= t0 - 1000);
+      const result = await api.createMovement({ product_id, movement_type: type, quantity: n, note });
+      const auto = result.automatic_order;
       setMsg({ text: auto ? `Recorded. Stock hit the minimum: reorder request for ${auto.quantity} created automatically.` : "Recorded." });
       form.reset();
       setQty("");

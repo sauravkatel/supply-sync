@@ -2,6 +2,7 @@
 
 import type { Order, StockMovement } from "@repo/api-contract";
 import { useParams } from "next/navigation";
+import { useCallback } from "react";
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { Badge } from "@/components/ds/badge";
 import { Card } from "@/components/ds/card";
@@ -33,13 +34,16 @@ const ocols: Column<Order>[] = [
 ];
 
 function Body({ id }: { id: string }) {
-  const products = useLoad(api.products);
-  const moves = useLoad(api.movements);
-  const orders = useLoad(api.orders);
-  const p = products.data?.items.find((x) => x.id === id);
+  const loadProduct = useCallback(() => api.product(id), [id]);
+  const loadMovements = useCallback(() => api.movements(id), [id]);
+  const loadOrders = useCallback(() => api.orders(id), [id]);
+  const product = useLoad(loadProduct);
+  const moves = useLoad(loadMovements);
+  const orders = useLoad(loadOrders);
+  const p = product.data;
   const ms = (moves.data?.items ?? []).filter((m) => m.product_id === id).sort((a, b) => b.timestamp.localeCompare(a.timestamp));
   const os = (orders.data?.items ?? []).filter((o) => o.product_id === id);
-  const err = products.error ?? moves.error ?? orders.error;
+  const err = product.error ?? moves.error ?? orders.error;
 
   let series: { date: string; stock: number }[] = [];
   if (p) {
@@ -54,8 +58,8 @@ function Body({ id }: { id: string }) {
 
   return (
     <>
-      <LoadError error={err} retry={() => { void products.reload(); void moves.reload(); void orders.reload(); }} />
-      {products.data && !p ? <p className="text-sm text-muted-foreground">Product not found. <a className="underline" href="/products">Back to products</a></p> : null}
+      <LoadError error={err} retry={() => { void product.reload(); void moves.reload(); void orders.reload(); }} />
+      {product.data === undefined && !product.loading && !product.error ? <p className="text-sm text-muted-foreground">Product not found. <a className="underline" href="/products">Back to products</a></p> : null}
       {p ? (
         <>
           <div className="flex flex-wrap items-center gap-3">

@@ -1,7 +1,7 @@
 import type {
   AiChatResponse, BusinessSummary, CreateOrderRequest, CreateProductRequest, CreateStockMovementRequest,
-  DashboardMetrics, LoginRequest, LoginResponse, MovementType, Order, OrderStatus, Product,
-  ReceiveOrderRequest, ReceiveOrderResponse, RejectOrderRequest, Role, Shortfall, StockMovement,
+  AuditEntry, DashboardMetrics, LoginRequest, LoginResponse, MovementType, Order, OrderStatus, Product,
+  ReceiveOrderRequest, ReceiveOrderResponse, RegisterRequest, RejectOrderRequest, Role, Shortfall, StockMovement,
   UpdateProductRequest, User,
 } from "@repo/api-contract";
 
@@ -23,8 +23,6 @@ const admin: Acct = { id: "u1", name: "Asha Admin", email: "admin@supplysync.dem
 const manager: Acct = { id: "u2", name: "Mohan Manager", email: "manager@supplysync.demo", role: "Manager", password: "demo1234" };
 const staff: Acct = { id: "u3", name: "Sita Staff", email: "staff@supplysync.demo", role: "Warehouse Staff", password: "demo1234" };
 export const DEMO_ACCOUNTS = [admin, manager, staff];
-import { analyticsOf, customerOf, customersOf } from "./sales";
-export type AuditEntry = { id: string; at: string; user_name: string; role: Role; action: string };
 const AKEY = "ss-mock-audit";
 const audit = (): AuditEntry[] => JSON.parse(localStorage.getItem(AKEY) ?? "[]");
 const say = (r: string) => {
@@ -213,10 +211,28 @@ export function handle(method: string, url: string, body: unknown, token: string
     return { access_token: `mock-${a.id}`, token_type: "bearer", user: toUser(a) } satisfies LoginResponse;
   }
   if (route === "POST /auth/register") {
-    const b = body as { name: string; email: string; password: string; role: Role };
-    if (accounts().some((x) => x.email === b.email)) throw new ApiFail(409, "email_taken", "Email already registered");
-    const a: Acct = { id: uid(), name: b.name, email: b.email, role: b.role, password: b.password };
+    const b = body as Partial<RegisterRequest> | null;
+    if (
+      typeof b?.name !== "string" ||
+      !b.name.trim() ||
+      typeof b.email !== "string" ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email.trim()) ||
+      typeof b.password !== "string" ||
+      b.password.length < 12 ||
+      b.password.length > 128
+    ) {
+      throw new ApiFail(422, "validation_error", "Name, email, and a password of at least 12 characters are required");
+    }
+    if (Object.keys(b).some((key) => !["name", "email", "password"].includes(key))) {
+      throw new ApiFail(422, "validation_error", "Only name, email, and password are accepted");
+    }
+    const name = b.name.trim();
+    const email = b.email.trim().toLowerCase();
+    if (accounts().some((x) => x.email.toLowerCase() === email.toLowerCase())) throw new ApiFail(409, "email_taken", "Email already registered");
+    const a: Acct = { id: uid(), name, email, role: "Warehouse Staff", password: b.password };
     localStorage.setItem(UKEY, JSON.stringify([...accounts().slice(DEMO_ACCOUNTS.length), a]));
+    const entry: AuditEntry = { id: uid(), at: iso(Date.now()), user_name: a.name, role: a.role, action: "Registered account" };
+    localStorage.setItem(AKEY, JSON.stringify([entry, ...audit()].slice(0, 200)));
     return { access_token: `mock-${a.id}`, token_type: "bearer", user: toUser(a) } satisfies LoginResponse;
   }
   if (route === "GET /settings") return { company_name: localStorage.getItem(CKEY) ?? "" };
@@ -224,11 +240,16 @@ export function handle(method: string, url: string, body: unknown, token: string
   if (!acct) throw new ApiFail(401, "unauthorized", "Sign in first");
   const user = toUser(acct);
   if (route === "POST /auth/role") {
-    const r = (body as { role: Role }).role;
+    const role = (body as { role?: Role }).role;
+    if (role !== "Warehouse Staff" && role !== "Manager" && role !== "Admin") {
+      throw new ApiFail(422, "validation_error", "Invalid role");
+    }
     const mine = accounts().slice(DEMO_ACCOUNTS.length);
-    if (!mine.some((x) => x.id === acct.id)) throw new ApiFail(403, "forbidden", "Demo accounts are fixed");
-    localStorage.setItem(UKEY, JSON.stringify(mine.map((x) => (x.id === acct.id ? { ...x, role: r } : x))));
-    return { ...user, role: r };
+    if (!mine.some((a) => a.id === acct.id)) {
+      throw new ApiFail(403, "forbidden", "Demo accounts are fixed");
+    }
+    localStorage.setItem(UKEY, JSON.stringify(mine.map((a) => (a.id === acct.id ? { ...a, role } : a))));
+    return { ...user, role } satisfies User;
   }
   const can = (...roles: Role[]) => {
     if (!roles.includes(user.role)) throw new ApiFail(403, "forbidden", `${user.role} cannot do this`);
@@ -310,7 +331,12 @@ export function handle(method: string, url: string, body: unknown, token: string
         db.orders.push((auto = mkOrder(p, p.target_stock - after, true, "System")));
       return { movement: m, product: p, automatic_order: auto };
     }
-    if (route === "GET /orders") return page([...db.orders].sort(newest));
+    if (route === "GET /orders") {
+      const productId = q.get("product_id");
+      return page([...db.orders]
+        .filter((o) => !productId || o.product_id === productId)
+        .sort(newest));
+    }
     if (route === "POST /orders") {
       const b = body as CreateOrderRequest;
       const p = must(db.products.find((x) => x.id === b.product_id), "Product");
@@ -356,14 +382,15 @@ export function handle(method: string, url: string, body: unknown, token: string
         need("Pending", "Approved", "Ordered");
         return done("Cancelled");
       }
-      need("Ordered");
+      need("Ordered", "Partially Received");
       const b = body as ReceiveOrderRequest;
-      if (!Number.isInteger(b.received_quantity) || b.received_quantity < 1 || b.received_quantity > o.quantity)
-        throw new ApiFail(422, "invalid", `Received must be a whole number from 1 to ${o.quantity}`);
+      const remaining = o.quantity - o.received_quantity;
+      if (!Number.isInteger(b.received_quantity) || b.received_quantity < 1 || b.received_quantity > remaining)
+        throw new ApiFail(422, "invalid", `Received must be a whole number from 1 to ${remaining}`);
       const p = must(db.products.find((x) => x.id === o.product_id), "Product");
-      const shortfall = o.quantity - b.received_quantity;
-      o.received_quantity = b.received_quantity;
-      o.received_at = iso(now);
+      o.received_quantity += b.received_quantity;
+      const shortfall = o.quantity - o.received_quantity;
+      if (shortfall === 0) o.received_at = iso(now);
       done(shortfall > 0 ? "Partially Received" : "Received");
       db.movements.push(movement(p, "IN", b.received_quantity, b.note || "Order received", user, now));
       let sid: string | null = null;
@@ -389,12 +416,6 @@ export function handle(method: string, url: string, body: unknown, token: string
         recent_movements: [...db.movements].sort((a, b) => b.timestamp.localeCompare(a.timestamp)).slice(0, 8),
         movement_chart: chart,
       } satisfies DashboardMetrics;
-    }
-    if (route === "GET /customers" || route === "GET /analytics" || path.startsWith("/customers/")) {
-      can(...MGR);
-      if (route === "GET /customers") return page(customersOf(db.products));
-      if (route === "GET /analytics") return analyticsOf(db.products);
-      return must(customerOf(db.products, path.split("/")[2] ?? ""), "Customer");
     }
     if (route === "GET /audit") {
       can(...MGR);

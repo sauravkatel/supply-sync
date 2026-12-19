@@ -10,6 +10,7 @@ import { setSession } from "../../lib/session";
 import { useCompany } from "../../lib/company";
 import { errMsg } from "../../lib/use-load";
 import { Notice } from "@/components/ds/notice";
+import { isRemoteApi } from "../../lib/api";
 
 export default function Login() {
   const [email, setEmail] = useState("");
@@ -47,15 +48,17 @@ export default function Login() {
         <p className="text-sm text-muted-foreground">
           No account yet? <a href="/signup" className="text-foreground underline-offset-4 hover:underline">Create account</a>
         </p>
-        <p className="flex flex-wrap justify-center gap-x-1 text-sm text-muted-foreground">
-          Demo:
-          {DEMO_ACCOUNTS.map((a, i) => (
-            <span key={a.id}>
-              <button type="button" className="text-foreground underline-offset-4 hover:underline" onClick={() => { setEmail(a.email); setPassword(a.password); }}>{a.role}</button>
-              {i < DEMO_ACCOUNTS.length - 1 ? "," : ""}
-            </span>
-          ))}
-        </p>
+        {!isRemoteApi ? (
+          <p className="flex flex-wrap justify-center gap-x-1 text-sm text-muted-foreground">
+            Demo:
+            {DEMO_ACCOUNTS.map((a, i) => (
+              <span key={a.id}>
+                <button type="button" className="text-foreground underline-offset-4 hover:underline" onClick={() => { setEmail(a.email); setPassword(a.password); }}>{a.role}</button>
+                {i < DEMO_ACCOUNTS.length - 1 ? "," : ""}
+              </span>
+            ))}
+          </p>
+        ) : null}
       </div>
     </div>
   );

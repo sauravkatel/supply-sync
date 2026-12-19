@@ -5,6 +5,7 @@ import { Logo } from "@repo/ui/icon";
 import { Truck, ListChecks, UsersThree, ChartLineUp, ClipboardText as ClipboardList, Plus, SquaresFour as LayoutDashboard, Package, Sparkle as Sparkles, ArrowsLeftRight as ArrowLeftRight } from "@phosphor-icons/react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { Notice } from "@/components/ds/notice";
 import { NavUser } from "@/components/nav-user";
 import { NotifBell } from "@/components/notif-bell";
 import {
@@ -13,6 +14,7 @@ import {
 } from "@/components/ui/sidebar";
 import { api } from "../lib/api";
 import { useCompany } from "../lib/company";
+import { ApiFail } from "../lib/mock";
 import { getSession, setSession } from "../lib/session";
 
 const nav: { href: string; label: string; Icon: typeof Package; mgr?: boolean }[] = [
@@ -40,12 +42,43 @@ export function Screen({
 }) {
   const [user, setUser] = useState<User>();
   const company = useCompany();
+  const [authError, setAuthError] = useState<string>();
   useEffect(() => {
-    const s = getSession();
-    if (s) setUser(s.user);
-    else location.replace("/login");
+    let active = true;
+    const session = getSession();
+    if (!session?.token) {
+      setSession(null);
+      location.replace("/login");
+      return;
+    }
+
+    void api.me().then((authenticatedUser) => {
+      if (!active) return;
+      setSession({ token: session.token, user: authenticatedUser });
+      setUser(authenticatedUser);
+    }).catch((error: unknown) => {
+      if (!active) return;
+      if (error instanceof ApiFail && error.status === 401) {
+        setSession(null);
+        location.replace("/login");
+        return;
+      }
+      setAuthError(error instanceof Error ? error.message : String(error));
+    });
+
+    return () => {
+      active = false;
+    };
   }, []);
-  if (!user) return null;
+  if (!user) {
+    return authError ? (
+      <div className="p-6">
+        <Notice bad>
+          {authError} <a href="/login" className="underline">Return to sign in</a>
+        </Notice>
+      </div>
+    ) : null;
+  }
   const heading = typeof title === "function" ? title(user) : title;
 
   const signOut = async () => {

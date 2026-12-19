@@ -93,7 +93,7 @@ export async function handleGetDashboard(
                   where m.movement_type = 'OUT'
                 ), 0)::int as out_quantity
            from generate_series(
-                  current_date - interval '6 days',
+                  current_date - interval '13 days',
                   current_date,
                   interval '1 day'
                 ) as days(day)

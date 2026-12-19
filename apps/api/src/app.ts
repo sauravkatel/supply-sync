@@ -8,11 +8,15 @@ import type { FeatureRoute, HttpMethod } from "./http/route.js";
 import {
   getAuthenticatedUser,
   handleLogin,
+  handleRegister,
   revokeBearerToken,
   sendForbidden,
   sendJson,
   sendUnauthorized,
 } from "./modules/auth/auth.js";
+import { auditRoutes } from "./modules/audit/routes.js";
+import { handleListAuditEntries } from "./modules/audit/audit.js";
+import { recordAuditOnSuccess } from "./modules/audit/store.js";
 import { administrationRoutes } from "./modules/administration/routes.js";
 import { handleResetDemoDatabase } from "./modules/administration/administration.js";
 import {
@@ -63,6 +67,7 @@ const apiPrefix = "/api/v1";
 const featureRoutes: readonly FeatureRoute[] = [
   ...systemRoutes,
   ...authRoutes,
+  ...auditRoutes,
   ...productRoutes,
   ...inventoryRoutes,
   ...orderRoutes,
@@ -140,8 +145,33 @@ async function handleRequest(
     }
   }
 
+  const auditAction: Record<string, string> = {
+    createUser: "Created user",
+    createProduct: "Created product",
+    updateProduct: "Updated product",
+    createStockMovement: "Recorded stock movement",
+    createOrder: "Created order",
+    approveOrder: "Approved order",
+    rejectOrder: "Rejected order",
+    markOrderOrdered: "Marked order as ordered",
+    receiveOrder: "Received order",
+    cancelOrder: "Cancelled order",
+    updateAdminUser: "Updated user",
+    resetDemoDatabase: "Reset demo data",
+  };
+  const action = auditAction[route.operationId];
+  const auditUser = authenticatedUser;
+  if (action && auditUser) {
+    recordAuditOnSuccess(response, auditUser, action);
+  }
+
   if (route.operationId === "login" || route.operationId === "signin") {
     await handleLogin(request, response);
+    return;
+  }
+
+  if (route.operationId === "register") {
+    await handleRegister(request, response);
     return;
   }
 
@@ -157,6 +187,11 @@ async function handleRequest(
       sendJson(response, 200, authenticatedUser);
       return;
     }
+  }
+
+  if (route.operationId === "listAuditEntries") {
+    await handleListAuditEntries(request, response);
+    return;
   }
 
   if (route.operationId === "listUsers") {

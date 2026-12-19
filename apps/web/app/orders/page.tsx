@@ -78,7 +78,7 @@ function Body({ user }: { user: User }) {
   const cols: Column<Order>[] = [
     { key: "p", header: "Product", render: (o) => <><strong>{o.product_name}</strong><div className="text-xs text-muted-foreground">{o.supplier_name}</div></> },
     { key: "q", header: "Ordered", numeric: true, render: (o) => o.quantity },
-    { key: "r", header: "Received", numeric: true, render: (o) => (o.received_at ? o.received_quantity : "—") },
+    { key: "r", header: "Received", numeric: true, render: (o) => (o.received_quantity > 0 ? o.received_quantity : "—") },
     {
       key: "s", header: "Status",
       render: (o) => (
@@ -98,7 +98,7 @@ function Body({ user }: { user: User }) {
           {isMgr && o.status === "Pending" ? <><Button size="sm" onClick={() => void run(async () => { await api.approve(o.id); })}>Approve</Button><Button size="sm" variant="danger" onClick={() => setPanel({ kind: "reject", o })}>Reject</Button></> : null}
           {!isMgr && o.status === "Pending" ? <span className="text-xs text-muted-foreground">Needs manager approval</span> : null}
           {isMgr && o.status === "Approved" ? <Button size="sm" onClick={() => void run(async () => { await api.markOrdered(o.id); })}>Mark ordered</Button> : null}
-          {o.status === "Ordered" ? <Button size="sm" onClick={() => setPanel({ kind: "receive", o })}>Receive</Button> : null}
+          {["Ordered", "Partially Received"].includes(o.status) ? <Button size="sm" onClick={() => setPanel({ kind: "receive", o })}>Receive</Button> : null}
           {isMgr && ["Pending", "Approved", "Ordered"].includes(o.status) ? <Button size="sm" variant="ghost" onClick={() => void run(async () => { await api.cancel(o.id); })}>Cancel</Button> : null}
         </span>
       ),
@@ -117,7 +117,7 @@ function Body({ user }: { user: User }) {
                 <DialogTitle className="text-lg">{panel.kind === "reject" ? `Reject ${panel.o.product_name}` : `Receive ${panel.o.product_name}`}</DialogTitle>
               </DialogHeader>
               <form key={panel.o.id + panel.kind} onSubmit={confirm} className="flex flex-col gap-5">
-                {panel.kind === "reject" ? <Input label="Note (optional)" name="note" /> : <Input label="Quantity received" hint={`Ordered ${panel.o.quantity}`} name="qty" type="number" min={1} max={panel.o.quantity} defaultValue={panel.o.quantity} required />}
+                {panel.kind === "reject" ? <Input label="Note (optional)" name="note" /> : <Input label="Quantity received" hint={`${panel.o.quantity - panel.o.received_quantity} remaining`} name="qty" type="number" min={1} max={panel.o.quantity - panel.o.received_quantity} defaultValue={panel.o.quantity - panel.o.received_quantity} required />}
                 <DialogFooter className="gap-2">
                   <Button type="button" variant="secondary" onClick={() => setPanel(undefined)}>Cancel</Button>
                   <Button type="submit">Confirm</Button>

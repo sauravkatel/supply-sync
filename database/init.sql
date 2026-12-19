@@ -11,6 +11,9 @@ CREATE TABLE IF NOT EXISTS public.users (
 ALTER TABLE public.users
   ADD COLUMN IF NOT EXISTS is_active boolean NOT NULL DEFAULT true;
 
+CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower_unique
+  ON public.users (lower(email));
+
 CREATE TABLE IF NOT EXISTS public.products (
   id uuid PRIMARY KEY,
   name varchar(150) NOT NULL,
@@ -83,3 +86,28 @@ CREATE TABLE IF NOT EXISTS public.delivery_shortfalls (
 
 CREATE INDEX IF NOT EXISTS delivery_shortfalls_order_id_idx
   ON public.delivery_shortfalls (order_id);
+
+CREATE TABLE IF NOT EXISTS public.audit_log (
+  id uuid PRIMARY KEY,
+  user_id uuid NOT NULL,
+  user_name text NOT NULL,
+  role text NOT NULL CHECK (role IN ('Admin', 'Manager', 'Warehouse Staff')),
+  action text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS audit_log_created_at_idx
+  ON public.audit_log (created_at DESC, id DESC);
+
+ALTER TABLE public.audit_log ENABLE ROW LEVEL SECURITY;
+
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+    EXECUTE 'REVOKE ALL ON TABLE public.audit_log FROM anon';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+    EXECUTE 'REVOKE ALL ON TABLE public.audit_log FROM authenticated';
+  END IF;
+END
+$$;

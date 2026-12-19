@@ -2,11 +2,8 @@
 
 import { Button } from "@/components/ds/button";
 import { Logo } from "@repo/ui/icon";
-import { Input, Select } from "@/components/ds/input";
+import { Input } from "@/components/ds/input";
 import { useState } from "react";
-import type { Role } from "@repo/api-contract";
-
-const ROLES: Role[] = ["Warehouse Staff", "Manager", "Admin"];
 import { api } from "../../lib/api";
 import { setSession } from "../../lib/session";
 import { errMsg } from "../../lib/use-load";
@@ -14,7 +11,6 @@ import { Notice } from "@/components/ds/notice";
 
 export default function Signup() {
   const [name, setName] = useState("");
-  const [role, setRole] = useState<Role>("Warehouse Staff");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string>();
@@ -22,7 +18,7 @@ export default function Signup() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const r = await api.register({ name, email, password, role });
+      const r = await api.register({ name, email, password });
       setSession({ token: r.access_token, user: r.user });
       location.replace("/dashboard");
     } catch (err) {
@@ -41,9 +37,8 @@ export default function Signup() {
           <div className="flex flex-col gap-4">
             <Input id="name" label="Name" placeholder="Your name" autoComplete="name" className="h-11 text-base" value={name} onChange={(e) => setName(e.target.value)} required />
             <Input id="email" label="Email address" type="email" placeholder="you@company.com" autoComplete="email" className="h-11 text-base" value={email} onChange={(e) => setEmail(e.target.value)} required />
-            <Input id="pw" label="Password" type="password" placeholder="Password" autoComplete="new-password" minLength={8} className="h-11 text-base" value={password} onChange={(e) => setPassword(e.target.value)} required />
+            <Input id="pw" label="Password" type="password" placeholder="At least 12 characters" autoComplete="new-password" minLength={12} maxLength={128} className="h-11 text-base" value={password} onChange={(e) => setPassword(e.target.value)} required />
           </div>
-          <Select label="Position" value={role} onValueChange={(v) => setRole(v as Role)} options={ROLES.map((r) => ({ value: r, label: r }))} />
           {error ? <Notice bad>{error}</Notice> : null}
           <Button type="submit" className="h-11 w-full rounded-lg text-base font-medium">Create account</Button>
         </form>

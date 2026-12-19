@@ -30,7 +30,7 @@ pnpm --filter api dev
 
 The Compose service creates the `supply_sync` database and initializes the
 `public.users`, `public.products`, `public.stock_movements`, `public.orders`,
-and `public.delivery_shortfalls` tables on its first start. The local
+`public.delivery_shortfalls`, and `public.audit_log` tables on its first start. The local
 `POSTGRES_URL` is kept in the ignored repository-root `.env` file.
 
 To create the first local Admin, set `INITIAL_ADMIN_EMAIL` and
@@ -49,9 +49,24 @@ docker compose exec -T postgres psql -U supply_sync -d supply_sync < database/in
 
 The authenticated `GET /api/v1/dashboard` endpoint returns current low-stock,
 pending-approval, delivery-shortfall, and inventory-value metrics, the eight
-most recent stock movements, and daily IN/OUT totals for the last seven days.
+most recent stock movements, and daily IN/OUT totals for the last 14 days.
 The API accepts browser requests from `http://localhost:3000` by default; set
 `WEB_ORIGIN` to the exact web origin when running the client elsewhere.
+
+The web client uses `http://localhost:8000/api/v1` by default, so start the API
+and then run `pnpm --filter web dev` to use database-backed login and signup.
+Set `NEXT_PUBLIC_API_URL` to another API base URL when needed. To use the
+built-in mock data instead, set `NEXT_PUBLIC_API_URL` to an empty string.
+
+The public `POST /api/v1/auth/register` endpoint creates a Warehouse Staff
+account and returns a bearer token. Public signup cannot assign Manager or Admin
+roles. Passwords must contain 12–128 characters.
+
+Successful product, inventory, order, user-administration, and demo-reset
+changes are recorded in `public.audit_log`. Admins and Managers can read the
+newest-first log at `GET /api/v1/audit`. The table has RLS enabled and grants no
+access to Supabase's `anon` or `authenticated` roles; API access is through the
+server's authenticated route.
 
 The Admin-only `GET /api/v1/admin/overview` endpoint reports live counts and
 inventory value from PostgreSQL. `GET /api/v1/admin/users` lists persisted
@@ -62,9 +77,10 @@ must be at least 12 characters. Deactivating an account blocks its next
 authenticated request, and the last active Admin cannot be demoted or
 deactivated.
 
-The database initializer adds the `is_active` user column. For an existing
-Supabase database, run `database/init.sql` again in the SQL Editor before using
-the administration endpoints. For an existing local database, apply it with:
+The database initializer adds the `is_active` user column and the audit log.
+For an existing Supabase database, run `database/init.sql` again in the SQL
+Editor before using the administration or audit endpoints. For an existing
+local database, apply it with:
 
 ```sh
 docker compose exec -T postgres psql -U supply_sync -d supply_sync < database/init.sql
