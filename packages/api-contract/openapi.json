@@ -1,0 +1,218 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "SupplySync API",
+    "version": "1.0.0",
+    "description": "Contract for the SupplySync inventory automation MVP."
+  },
+  "servers": [
+    { "url": "http://localhost:8000/api/v1", "description": "Local development" }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "ApiError": {
+        "type": "object",
+        "required": ["code", "message"],
+        "properties": {
+          "code": { "type": "string" },
+          "message": { "type": "string" },
+          "details": { "type": "object", "additionalProperties": true }
+        }
+      },
+      "Role": { "type": "string", "enum": ["Admin", "Manager", "Warehouse Staff"] },
+      "MovementType": { "type": "string", "enum": ["IN", "OUT", "ADJUSTMENT"] },
+      "OrderStatus": {
+        "type": "string",
+        "enum": ["Pending", "Approved", "Ordered", "Received", "Partially Received", "Rejected", "Cancelled"]
+      },
+      "User": {
+        "type": "object",
+        "required": ["id", "name", "email", "role"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "type": "string" },
+          "email": { "type": "string", "format": "email" },
+          "role": { "$ref": "#/components/schemas/Role" }
+        }
+      },
+      "Product": {
+        "type": "object",
+        "required": ["id", "name", "sku", "unit", "minimum_stock", "target_stock", "supplier_name", "unit_cost", "current_stock", "created_at", "updated_at"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "type": "string" },
+          "sku": { "type": "string" },
+          "unit": { "type": "string", "examples": ["pcs", "box", "kg"] },
+          "minimum_stock": { "type": "integer", "minimum": 0 },
+          "target_stock": { "type": "integer", "minimum": 0 },
+          "supplier_name": { "type": "string" },
+          "unit_cost": { "type": "number", "minimum": 0 },
+          "current_stock": { "type": "integer" },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "ProductInput": {
+        "type": "object",
+        "required": ["name", "sku", "unit", "minimum_stock", "target_stock", "supplier_name", "unit_cost"],
+        "properties": {
+          "name": { "type": "string" },
+          "sku": { "type": "string" },
+          "unit": { "type": "string" },
+          "minimum_stock": { "type": "integer", "minimum": 0 },
+          "target_stock": { "type": "integer", "minimum": 0 },
+          "supplier_name": { "type": "string" },
+          "unit_cost": { "type": "number", "minimum": 0 }
+        }
+      },
+      "StockMovement": {
+        "type": "object",
+        "required": ["id", "product_id", "product_name", "product_sku", "quantity", "movement_type", "user_id", "user_name", "note", "timestamp"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "product_id": { "type": "string", "format": "uuid" },
+          "product_name": { "type": "string" },
+          "product_sku": { "type": "string" },
+          "quantity": { "type": "integer" },
+          "movement_type": { "$ref": "#/components/schemas/MovementType" },
+          "user_id": { "type": "string", "format": "uuid" },
+          "user_name": { "type": "string" },
+          "note": { "type": ["string", "null"] },
+          "timestamp": { "type": "string", "format": "date-time" }
+        }
+      },
+      "Order": {
+        "type": "object",
+        "required": ["id", "product_id", "product_name", "product_sku", "quantity", "received_quantity", "unit_cost", "supplier_name", "status", "is_automatic", "created_by", "approved_by", "rejection_note", "created_at", "updated_at", "ordered_at", "received_at"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "product_id": { "type": "string", "format": "uuid" },
+          "product_name": { "type": "string" },
+          "product_sku": { "type": "string" },
+          "quantity": { "type": "integer", "minimum": 1 },
+          "received_quantity": { "type": "integer", "minimum": 0 },
+          "unit_cost": { "type": "number", "minimum": 0 },
+          "supplier_name": { "type": "string" },
+          "status": { "$ref": "#/components/schemas/OrderStatus" },
+          "is_automatic": { "type": "boolean" },
+          "created_by": { "type": "string", "format": "uuid" },
+          "approved_by": { "type": ["string", "null"], "format": "uuid" },
+          "rejection_note": { "type": ["string", "null"] },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" },
+          "ordered_at": { "type": ["string", "null"], "format": "date-time" },
+          "received_at": { "type": ["string", "null"], "format": "date-time" }
+        }
+      },
+      "Shortfall": {
+        "type": "object",
+        "required": ["id", "order_id", "product_id", "product_name", "ordered_quantity", "received_quantity", "shortfall_quantity", "recorded_at"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "order_id": { "type": "string", "format": "uuid" },
+          "product_id": { "type": "string", "format": "uuid" },
+          "product_name": { "type": "string" },
+          "ordered_quantity": { "type": "integer" },
+          "received_quantity": { "type": "integer" },
+          "shortfall_quantity": { "type": "integer" },
+          "recorded_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "PaginatedProducts": {
+        "type": "object",
+        "required": ["items", "total", "page", "page_size"],
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/Product" } },
+          "total": { "type": "integer" },
+          "page": { "type": "integer" },
+          "page_size": { "type": "integer" }
+        }
+      },
+      "PaginatedMovements": {
+        "type": "object",
+        "required": ["items", "total", "page", "page_size"],
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/StockMovement" } },
+          "total": { "type": "integer" },
+          "page": { "type": "integer" },
+          "page_size": { "type": "integer" }
+        }
+      },
+      "PaginatedOrders": {
+        "type": "object",
+        "required": ["items", "total", "page", "page_size"],
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/Order" } },
+          "total": { "type": "integer" },
+          "page": { "type": "integer" },
+          "page_size": { "type": "integer" }
+        }
+      }
+    },
+    "responses": {
+      "Unauthorized": {
+        "description": "Missing or invalid authentication",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } } }
+      },
+      "Forbidden": {
+        "description": "Authenticated role cannot perform this operation",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } } }
+      },
+      "ValidationError": {
+        "description": "Request or business validation failed",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } } }
+      }
+    }
+  },
+  "security": [{ "bearerAuth": [] }],
+  "paths": {
+    "/auth/login": {
+      "post": {
+        "security": [],
+        "summary": "Login",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["email", "password"], "properties": { "email": { "type": "string", "format": "email" }, "password": { "type": "string" } } } } } },
+        "responses": {
+          "200": { "description": "Authenticated", "content": { "application/json": { "schema": { "type": "object", "required": ["access_token", "token_type", "user"], "properties": { "access_token": { "type": "string" }, "token_type": { "type": "string", "enum": ["bearer"] }, "user": { "$ref": "#/components/schemas/User" } } } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/auth/logout": { "post": { "summary": "Logout", "responses": { "204": { "description": "Logged out" } } } },
+    "/auth/me": { "get": { "summary": "Current user", "responses": { "200": { "description": "Current user", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/User" } } } }, "401": { "$ref": "#/components/responses/Unauthorized" } } } },
+    "/health": { "get": { "security": [], "summary": "Health", "responses": { "200": { "description": "OK", "content": { "application/json": { "schema": { "type": "object", "required": ["status"], "properties": { "status": { "type": "string", "enum": ["ok"] } } } } } } } } },
+    "/products": {
+      "get": { "summary": "List products", "parameters": [{ "name": "search", "in": "query", "schema": { "type": "string" } }, { "name": "page", "in": "query", "schema": { "type": "integer", "default": 1 } }, { "name": "page_size", "in": "query", "schema": { "type": "integer", "default": 20 } }], "responses": { "200": { "description": "Products", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PaginatedProducts" } } } } } },
+      "post": { "summary": "Create product", "description": "Admin and Manager only", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductInput" } } } }, "responses": { "201": { "description": "Created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Product" } } } }, "403": { "$ref": "#/components/responses/Forbidden" }, "422": { "$ref": "#/components/responses/ValidationError" } } }
+    },
+    "/products/{product_id}": {
+      "parameters": [{ "name": "product_id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+      "get": { "summary": "Product detail", "responses": { "200": { "description": "Product", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Product" } } } }, "404": { "description": "Not found", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ApiError" } } } } } },
+      "patch": { "summary": "Edit product", "description": "Admin and Manager only", "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "properties": { "name": { "type": "string" }, "sku": { "type": "string" }, "unit": { "type": "string" }, "minimum_stock": { "type": "integer", "minimum": 0 }, "target_stock": { "type": "integer", "minimum": 0 }, "supplier_name": { "type": "string" }, "unit_cost": { "type": "number", "minimum": 0 } } } } } }, "responses": { "200": { "description": "Updated", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Product" } } } }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "description": "Not found" } } }
+    },
+    "/stock-movements": {
+      "get": { "summary": "Movement history", "parameters": [{ "name": "product_id", "in": "query", "schema": { "type": "string", "format": "uuid" } }, { "name": "date_from", "in": "query", "schema": { "type": "string", "format": "date-time" } }, { "name": "date_to", "in": "query", "schema": { "type": "string", "format": "date-time" } }, { "name": "type", "in": "query", "schema": { "$ref": "#/components/schemas/MovementType" } }, { "name": "page", "in": "query", "schema": { "type": "integer", "default": 1 } }, { "name": "page_size", "in": "query", "schema": { "type": "integer", "default": 20 } }], "responses": { "200": { "description": "Movements", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PaginatedMovements" } } } } } },
+      "post": { "summary": "Record stock movement", "description": "Admin, Manager, and Warehouse Staff. OUT automatically creates a pending reorder if stock reaches minimum and no open order exists.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["product_id", "quantity", "movement_type"], "properties": { "product_id": { "type": "string", "format": "uuid" }, "quantity": { "type": "integer" }, "movement_type": { "$ref": "#/components/schemas/MovementType" }, "note": { "type": "string" } } } } } }, "responses": { "201": { "description": "Movement recorded", "content": { "application/json": { "schema": { "type": "object", "required": ["movement", "product", "automatic_order"], "properties": { "movement": { "$ref": "#/components/schemas/StockMovement" }, "product": { "$ref": "#/components/schemas/Product" }, "automatic_order": { "type": ["object", "null"], "oneOf": [{ "$ref": "#/components/schemas/Order" }, { "type": "null" }] } } } } } }, "422": { "$ref": "#/components/responses/ValidationError" } } }
+    },
+    "/orders": {
+      "get": { "summary": "List orders", "parameters": [{ "name": "status", "in": "query", "schema": { "$ref": "#/components/schemas/OrderStatus" } }, { "name": "product_id", "in": "query", "schema": { "type": "string", "format": "uuid" } }, { "name": "page", "in": "query", "schema": { "type": "integer", "default": 1 } }, { "name": "page_size", "in": "query", "schema": { "type": "integer", "default": 20 } }], "responses": { "200": { "description": "Orders", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PaginatedOrders" } } } } } },
+      "post": { "summary": "Create manual reorder", "description": "Admin and Warehouse Staff may draft. Manager may also draft and approve according to role permissions.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["product_id", "quantity"], "properties": { "product_id": { "type": "string", "format": "uuid" }, "quantity": { "type": "integer", "minimum": 1 } } } } } }, "responses": { "201": { "description": "Pending order", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Order" } } } }, "422": { "$ref": "#/components/responses/ValidationError" } } }
+    },
+    "/orders/{order_id}": { "parameters": [{ "name": "order_id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }], "get": { "summary": "Order detail", "responses": { "200": { "description": "Order", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Order" } } } }, "404": { "description": "Not found" } } } },
+    "/orders/{order_id}/approve": { "parameters": [{ "name": "order_id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }], "post": { "summary": "Approve order", "description": "Admin and Manager only", "responses": { "200": { "description": "Approved", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Order" } } } }, "403": { "$ref": "#/components/responses/Forbidden" }, "422": { "$ref": "#/components/responses/ValidationError" } } } },
+    "/orders/{order_id}/reject": { "parameters": [{ "name": "order_id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }], "post": { "summary": "Reject order", "description": "Admin and Manager only", "requestBody": { "content": { "application/json": { "schema": { "type": "object", "properties": { "note": { "type": "string" } } } } } }, "responses": { "200": { "description": "Rejected", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Order" } } } }, "403": { "$ref": "#/components/responses/Forbidden" }, "422": { "$ref": "#/components/responses/ValidationError" } } } },
+    "/orders/{order_id}/ordered": { "parameters": [{ "name": "order_id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }], "post": { "summary": "Mark order ordered", "description": "Admin and Manager only", "responses": { "200": { "description": "Ordered", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Order" } } } }, "403": { "$ref": "#/components/responses/Forbidden" }, "422": { "$ref": "#/components/responses/ValidationError" } } } },
+    "/orders/{order_id}/receive": { "parameters": [{ "name": "order_id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }], "post": { "summary": "Receive goods", "description": "Adds received quantity to inventory. Detects and records any shortfall.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["received_quantity"], "properties": { "received_quantity": { "type": "integer", "minimum": 1 }, "note": { "type": "string" } } } } } }, "responses": { "200": { "description": "Goods received", "content": { "application/json": { "schema": { "type": "object", "required": ["order", "shortfall", "current_stock", "delivery_shortfall_id"], "properties": { "order": { "$ref": "#/components/schemas/Order" }, "shortfall": { "type": "integer", "minimum": 0 }, "current_stock": { "type": "integer" }, "delivery_shortfall_id": { "type": ["string", "null"], "format": "uuid" } } } } } }, "422": { "$ref": "#/components/responses/ValidationError" } } } },
+    "/orders/{order_id}/cancel": { "parameters": [{ "name": "order_id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }], "post": { "summary": "Cancel order", "responses": { "200": { "description": "Cancelled", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Order" } } } }, "422": { "$ref": "#/components/responses/ValidationError" } } } },
+    "/dashboard": { "get": { "summary": "Dashboard metrics", "responses": { "200": { "description": "Dashboard", "content": { "application/json": { "schema": { "type": "object", "required": ["low_stock_count", "pending_approval_count", "delivery_shortfall_count", "total_inventory_value", "recent_movements", "movement_chart"], "properties": { "low_stock_count": { "type": "integer" }, "pending_approval_count": { "type": "integer" }, "delivery_shortfall_count": { "type": "integer" }, "total_inventory_value": { "type": "number" }, "recent_movements": { "type": "array", "items": { "$ref": "#/components/schemas/StockMovement" } }, "movement_chart": { "type": "array", "items": { "type": "object", "required": ["date", "in_quantity", "out_quantity"], "properties": { "date": { "type": "string", "format": "date" }, "in_quantity": { "type": "integer" }, "out_quantity": { "type": "integer" } } } } } } } } } } } },
+    "/ai/chat": { "post": { "summary": "AI inventory chat", "description": "Uses only approved shared inventory query functions; never arbitrary SQL.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["message"], "properties": { "message": { "type": "string", "minLength": 1 } } } } } }, "responses": { "200": { "description": "Answer", "content": { "application/json": { "schema": { "type": "object", "required": ["answer", "supporting_data"], "properties": { "answer": { "type": "string" }, "supporting_data": { "type": "object", "additionalProperties": true } } } } } } } } },
+    "/ai/summary": { "get": { "summary": "Generate business summary", "responses": { "200": { "description": "Summary with supporting records", "content": { "application/json": { "schema": { "type": "object", "required": ["summary", "low_stock_products", "pending_orders", "recent_shortfalls", "top_moving_products"], "properties": { "summary": { "type": "string" }, "low_stock_products": { "type": "array", "items": { "$ref": "#/components/schemas/Product" } }, "pending_orders": { "type": "array", "items": { "$ref": "#/components/schemas/Order" } }, "recent_shortfalls": { "type": "array", "items": { "$ref": "#/components/schemas/Shortfall" } }, "top_moving_products": { "type": "array", "items": { "type": "object", "required": ["product_id", "product_name", "movement_quantity"], "properties": { "product_id": { "type": "string", "format": "uuid" }, "product_name": { "type": "string" }, "movement_quantity": { "type": "integer" } } } } } } } } } } } },
+    "/admin/reset": { "post": { "summary": "Reset and seed demo database", "description": "Admin only", "responses": { "200": { "description": "Reset complete", "content": { "application/json": { "schema": { "type": "object", "required": ["reset", "seeded_products", "seeded_users", "seeded_movements"], "properties": { "reset": { "type": "boolean", "enum": [true] }, "seeded_products": { "type": "integer" }, "seeded_users": { "type": "integer" }, "seeded_movements": { "type": "integer" } } } } } }, "403": { "$ref": "#/components/responses/Forbidden" } } } }
+  }
+}

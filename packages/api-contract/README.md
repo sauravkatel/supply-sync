@@ -1,0 +1,22 @@
+# SupplySync API contract
+
+This package is the implementation-neutral contract for the SupplySync MVP.
+Both the Next.js frontend and FastAPI backend should use it during development.
+
+## Rules
+
+- API base: `http://localhost:8000/api/v1`
+- Send JSON with `Content-Type: application/json`.
+- Authentication: `Authorization: Bearer <access_token>`.
+- Success responses use the shapes in `openapi.json` and `src/index.ts`.
+- Paginated list responses use `items`, `total`, `page`, and `page_size`.
+- IDs are strings (UUIDs), timestamps are ISO 8601 strings, and money values are numbers.
+- Quantity values are integers.
+- Backend-enforced roles: `Admin`, `Manager`, `Warehouse Staff`.
+- A `403` means the authenticated role cannot perform the operation.
+
+## Parallel workflow
+
+Frontend mocks and screens can implement the exported request and response types.
+Backend routes can implement the matching OpenAPI operations and Pydantic models.
+Do not change a field or endpoint here without updating both sides and regenerating/validating the contract.
