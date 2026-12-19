@@ -1,0 +1,91 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { cn } from "@/lib/utils";
+
+export type Column<T> = {
+  key: string;
+  header: string;
+  render: (row: T) => ReactNode;
+  numeric?: boolean;
+  sort?: (a: T, b: T) => number;
+};
+
+export function DataTable<T>({
+  columns,
+  rows,
+  rowKey,
+  loading = false,
+  empty = "Nothing here yet.",
+  searchBy,
+}: {
+  columns: Column<T>[];
+  rows: T[];
+  rowKey: (row: T) => string;
+  loading?: boolean;
+  empty?: string;
+  searchBy?: (row: T) => string;
+}) {
+  const [q, setQ] = useState("");
+  const [sort, setSort] = useState<{ key: string; dir: 1 | -1 }>();
+  const term = q.trim().toLowerCase();
+  let shown = searchBy && term ? rows.filter((r) => searchBy(r).toLowerCase().includes(term)) : rows;
+  const by = columns.find((c) => c.key === sort?.key)?.sort;
+  if (by && sort) shown = [...shown].sort((a, b) => by(a, b) * sort.dir);
+  const toggle = (key: string) => setSort(sort?.key === key ? (sort.dir === 1 ? { key, dir: -1 } : undefined) : { key, dir: 1 });
+  const num = (c: Column<T>) => (c.numeric ? "text-right tabular-nums" : undefined);
+
+  return (
+    <>
+      {searchBy ? (
+        <div className="px-6 pb-3">
+          <Input className="max-w-xs border-0 bg-muted shadow-none dark:bg-muted focus-visible:border-transparent focus-visible:ring-0 focus-visible:bg-accent dark:focus-visible:bg-accent" type="search" placeholder="Search" aria-label="Search" value={q} onChange={(e) => setQ(e.target.value)} />
+        </div>
+      ) : null}
+      <Table>
+        <TableHeader>
+          <TableRow className="border-border/50 hover:bg-transparent">
+            {columns.map((c) => (
+              <TableHead key={c.key} className={cn("px-4 first:pl-6 last:pr-6 h-9 text-sm font-normal text-muted-foreground", num(c))} aria-sort={sort?.key === c.key ? (sort.dir === 1 ? "ascending" : "descending") : undefined}>
+                {c.sort ? (
+                  <Button type="button" variant="ghost" size="sm" className="-ml-3 h-8 px-3 font-normal text-muted-foreground hover:text-foreground" onClick={() => toggle(c.key)}>
+                    {c.header}
+                    {sort?.key === c.key ? (sort.dir === 1 ? " ↑" : " ↓") : ""}
+                  </Button>
+                ) : (
+                  c.header
+                )}
+              </TableHead>
+            ))}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {loading
+            ? [0, 1, 2, 3].map((i) => (
+                <TableRow key={i}>
+                  {columns.map((c) => (
+                    <TableCell key={c.key} className="px-4 py-3 first:pl-6 last:pr-6">
+                      <Skeleton className="h-3.5 w-3/4" />
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))
+            : shown.map((r) => (
+                <TableRow key={rowKey(r)} className="border-border/50">
+                  {columns.map((c) => (
+                    <TableCell key={c.key} className={cn("px-4 py-3 first:pl-6 last:pr-6", num(c))}>
+                      {c.render(r)}
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))}
+        </TableBody>
+      </Table>
+      {!loading && shown.length === 0 ? <p className="py-7 text-center text-sm text-muted-foreground">{term ? `No matches for "${q.trim()}".` : empty}</p> : null}
+    </>
+  );
+}

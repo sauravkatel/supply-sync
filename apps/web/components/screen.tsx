@@ -1,0 +1,95 @@
+"use client";
+
+import type { User } from "@repo/api-contract";
+import { Logo } from "@repo/ui/icon";
+import { ClipboardList, Plus, LayoutDashboard, Package, Sparkles, ArrowLeftRight } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import { NavUser } from "@/components/nav-user";
+import {
+  Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarHeader, SidebarInset,
+  SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarTrigger,
+} from "@/components/ui/sidebar";
+import { api } from "../lib/api";
+import { getSession, setSession } from "../lib/session";
+
+const nav = [
+  { href: "/", label: "Dashboard", Icon: LayoutDashboard },
+  { href: "/products", label: "Products", Icon: Package },
+  { href: "/movements", label: "Stock movements", Icon: ArrowLeftRight },
+  { href: "/orders", label: "Orders", Icon: ClipboardList },
+  { href: "/assistant", label: "AI assistant", Icon: Sparkles },
+];
+
+export function Screen({
+  href,
+  title,
+  subtitle,
+  children,
+}: {
+  href: string;
+  title: string | ((user: User) => string);
+  subtitle?: string;
+  children: (user: User) => ReactNode;
+}) {
+  const [user, setUser] = useState<User>();
+  useEffect(() => {
+    const s = getSession();
+    if (s) setUser(s.user);
+    else location.replace("/login");
+  }, []);
+  if (!user) return null;
+  const heading = typeof title === "function" ? title(user) : title;
+
+  const signOut = async () => {
+    await api.logout().catch(() => null);
+    setSession(null);
+    location.replace("/login");
+  };
+  return (
+    <SidebarProvider>
+      <Sidebar>
+        <SidebarHeader>
+          <div className="flex items-center gap-2 px-2 py-1 font-semibold">
+            <Logo size={24} />
+            SupplySync
+          </div>
+        </SidebarHeader>
+        <SidebarContent>
+          <SidebarGroup>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {nav.map(({ href: h, label, Icon }) => (
+                  <SidebarMenuItem key={h}>
+                    <SidebarMenuButton asChild isActive={h === href} className="h-10 gap-3 px-3 text-[15px] [&>svg]:size-[18px]">
+                      <a href={h}>
+                        <Icon />
+                        <span>{label}</span>
+                      </a>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        </SidebarContent>
+        <SidebarFooter>
+          <NavUser user={user} onSignOut={signOut} />
+        </SidebarFooter>
+      </Sidebar>
+      <SidebarInset>
+        <header className="flex h-14 items-center gap-2 px-4">
+          <SidebarTrigger />
+          <Button asChild size="sm" className="ml-auto"><a href="/orders"><Plus />New order</a></Button>
+        </header>
+        <main className="animate-enter motion-reduce:animate-none mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 p-4 pt-2 md:p-8 md:pt-2">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight">{heading}</h1>
+            {subtitle ? <p className="text-sm text-muted-foreground">{subtitle}</p> : null}
+          </div>
+          {children(user)}
+        </main>
+      </SidebarInset>
+    </SidebarProvider>
+  );
+}

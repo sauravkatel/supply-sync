@@ -1,20 +1,17 @@
-"use client";
+import type { ButtonHTMLAttributes } from "react";
 
-import { ReactNode } from "react";
-
-interface ButtonProps {
-  children: ReactNode;
-  className?: string;
-  appName: string;
-}
-
-export const Button = ({ children, className, appName }: ButtonProps) => {
-  return (
-    <button
-      className={className}
-      onClick={() => alert(`Hello from your ${appName} app!`)}
-    >
-      {children}
-    </button>
-  );
+export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: "primary" | "secondary" | "danger" | "ghost";
+  size?: "md" | "sm";
 };
+
+export function Button({
+  variant = "primary",
+  size = "md",
+  className = "",
+  type = "button",
+  ...rest
+}: ButtonProps) {
+  const cls = `ss-btn ss-btn--${variant}${size === "sm" ? " ss-btn--sm" : ""} ${className}`;
+  return <button type={type} className={cls.trim()} {...rest} />;
+}

@@ -1,102 +1,109 @@
-import Image, { type ImageProps } from "next/image";
-import { Button } from "@repo/ui/button";
-import styles from "./page.module.css";
+"use client";
 
-type Props = Omit<ImageProps, "src"> & {
-  srcLight: string;
-  srcDark: string;
+import type { BusinessSummary, StockMovement } from "@repo/api-contract";
+import { ArrowRight } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Badge } from "@/components/ds/badge";
+import { Button } from "@/components/ds/button";
+import { Card } from "@/components/ds/card";
+import { DataTable, type Column } from "@/components/ds/data-table";
+import { Notice } from "@/components/ds/notice";
+import { StatStrip } from "@/components/ds/stat-card";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { MovementChart } from "../components/movement-chart";
+import { Screen } from "../components/screen";
+import { api } from "../lib/api";
+import { money, when } from "../lib/fmt";
+import { errMsg, useLoad } from "../lib/use-load";
+
+const cols: Column<StockMovement>[] = [
+  { key: "t", header: "When", render: (m) => when(m.timestamp) },
+  { key: "p", header: "Product", render: (m) => m.product_name },
+  { key: "ty", header: "Type", render: (m) => <Badge tone={m.movement_type === "IN" ? "ok" : m.movement_type === "OUT" ? "warn" : "info"}>{m.movement_type}</Badge> },
+  { key: "q", header: "Qty", numeric: true, render: (m) => m.quantity },
+  { key: "u", header: "By", render: (m) => m.user_name },
+];
+
+const greeting = () => {
+  const h = new Date().getHours();
+  return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
 };
 
-const ThemeImage = (props: Props) => {
-  const { srcLight, srcDark, ...rest } = props;
+function More({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a href={href} className="inline-flex items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground">
+      {children}
+      <ArrowRight className="size-3.5" />
+    </a>
+  );
+}
 
+function Body() {
+  const { data, error } = useLoad(api.dashboard);
+  const products = useLoad(api.products);
+  const [range, setRange] = useState("14");
+  const [sum, setSum] = useState<BusinessSummary>();
+  const [sumErr, setSumErr] = useState<string>();
+  const gen = () => api.summary().then(setSum, (e: unknown) => setSumErr(errMsg(e)));
+
+  if (error) return <Notice bad>{error}</Notice>;
+  if (!data) return null;
+  const n = products.data?.items.length;
   return (
     <>
-      <Image {...rest} src={srcLight} className="imgLight" />
-      <Image {...rest} src={srcDark} className="imgDark" />
+      <StatStrip
+        items={[
+          { label: "Inventory value", value: money(data.total_inventory_value), hint: n === undefined ? undefined : `Across ${n} products` },
+          { label: "Low-stock products", value: String(data.low_stock_count), alert: data.low_stock_count > 0, hint: data.low_stock_count > 0 ? "Need attention" : "All above minimum" },
+          { label: "Pending approvals", value: String(data.pending_approval_count), hint: data.pending_approval_count > 0 ? "Waiting on a manager" : "Nothing waiting" },
+          { label: "Delivery shortfalls", value: String(data.delivery_shortfall_count), alert: data.delivery_shortfall_count > 0, hint: data.delivery_shortfall_count > 0 ? "Received less than ordered" : "All deliveries complete" },
+        ]}
+      />
+      <div className="grid gap-4">
+        <Card
+          title="Stock movement"
+          description="Units received and used per day."
+          action={
+            <Tabs value={range} onValueChange={setRange}>
+              <TabsList>
+                <TabsTrigger value="7">7D</TabsTrigger>
+                <TabsTrigger value="14">14D</TabsTrigger>
+              </TabsList>
+            </Tabs>
+          }
+        >
+          <MovementChart data={data.movement_chart.slice(-Number(range))} />
+        </Card>
+      </div>
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card flush className="lg:col-span-2" title="Recent stock movements" action={<More href="/movements">View all</More>}>
+          <DataTable columns={cols} rows={data.recent_movements.slice(0, 6)} rowKey={(m) => m.id} />
+        </Card>
+        <Card title="Business summary" action={<Button size="sm" onClick={gen}>Generate</Button>}>
+          {sumErr ? <Notice bad>{sumErr}</Notice> : null}
+          {sum ? (
+            <div className="flex flex-col gap-3">
+              <p className="text-sm leading-relaxed">{sum.summary}</p>
+              <div className="flex flex-wrap gap-1.5">
+                {sum.low_stock_products.map((p) => <Badge key={p.id} tone="bad">{p.name} {p.current_stock}/{p.minimum_stock}</Badge>)}
+                {sum.pending_orders.map((o) => <Badge key={o.id} tone="warn">{o.product_name} x{o.quantity}</Badge>)}
+                {sum.recent_shortfalls.map((s) => <Badge key={s.id} tone="bad">{s.product_name} short {s.shortfall_quantity}</Badge>)}
+                {sum.top_moving_products.map((t) => <Badge key={t.product_id} tone="info">{t.product_name} {t.movement_quantity}</Badge>)}
+              </div>
+            </div>
+          ) : (
+            <span className="text-sm text-muted-foreground">Generate a briefing built from live data.</span>
+          )}
+        </Card>
+      </div>
     </>
   );
-};
+}
 
-export default function Home() {
+export default function Dashboard() {
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <ThemeImage
-          className={styles.logo}
-          srcLight="turborepo-dark.svg"
-          srcDark="turborepo-light.svg"
-          alt="Turborepo logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol>
-          <li>
-            Get started by editing <code>apps/web/app/page.tsx</code>
-          </li>
-          <li>Save and see your changes instantly.</li>
-        </ol>
-
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new/clone?demo-description=Learn+to+implement+a+monorepo+with+a+two+Next.js+sites+that+has+installed+three+local+packages.&demo-image=%2F%2Fimages.ctfassets.net%2Fe5382hct74si%2F4K8ZISWAzJ8X1504ca0zmC%2F0b21a1c6246add355e55816278ef54bc%2FBasic.png&demo-title=Monorepo+with+Turborepo&demo-url=https%3A%2F%2Fexamples-basic-web.vercel.sh%2F&from=templates&project-name=Monorepo+with+Turborepo&repository-name=monorepo-turborepo&repository-url=https%3A%2F%2Fgithub.com%2Fvercel%2Fturborepo%2Ftree%2Fmain%2Fexamples%2Fbasic&root-directory=apps%2Fdocs&skippable-integrations=1&teamSlug=vercel&utm_source=create-turbo"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            href="https://turborepo.dev/docs?utm_source"
-            target="_blank"
-            rel="noopener noreferrer"
-            className={styles.secondary}
-          >
-            Read our docs
-          </a>
-        </div>
-        <Button appName="web" className={styles.secondary}>
-          Open alert
-        </Button>
-      </main>
-      <footer className={styles.footer}>
-        <a
-          href="https://vercel.com/templates?search=turborepo&utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          href="https://turborepo.dev?utm_source=create-turbo"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to turborepo.dev →
-        </a>
-      </footer>
-    </div>
+    <Screen href="/" title={(u) => `${greeting()}, ${u.name}.`} subtitle="Here's what's happening across your supply chain today.">
+      {() => <Body />}
+    </Screen>
   );
 }

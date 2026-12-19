@@ -1,27 +1,27 @@
-import { type JSX } from "react";
+import type { ReactNode } from "react";
 
 export function Card({
-  className,
   title,
+  action,
   children,
-  href,
+  className = "",
+  flush = false,
 }: {
+  title?: string;
+  action?: ReactNode;
+  children: ReactNode;
   className?: string;
-  title: string;
-  children: React.ReactNode;
-  href: string;
-}): JSX.Element {
+  flush?: boolean;
+}) {
   return (
-    <a
-      className={className}
-      href={`${href}?utm_source=create-turbo&utm_medium=basic&utm_campaign=create-turbo"`}
-      rel="noopener noreferrer"
-      target="_blank"
-    >
-      <h2>
-        {title} <span>-&gt;</span>
-      </h2>
-      <p>{children}</p>
-    </a>
+    <section className={`ss-card ${className}`.trim()}>
+      {title ? (
+        <header className="ss-card__head">
+          <h2 className="ss-card__title">{title}</h2>
+          {action}
+        </header>
+      ) : null}
+      {flush ? children : <div className="ss-card__body">{children}</div>}
+    </section>
   );
 }
