@@ -1,7 +1,7 @@
 import type { LoginResponse, PaginatedResponse } from "@repo/api-contract";
 
 const apiBase = () =>
-  process.env.SUPPLY_SYNC_API_URL ?? "http://localhost:8000/api/v1";
+  process.env.SUPPLY_SYNC_API_URL
 let accessToken: string | undefined;
 
 async function login(): Promise<void> {
