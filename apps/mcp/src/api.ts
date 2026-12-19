@@ -1,9 +1,7 @@
-import { AsyncLocalStorage } from "node:async_hooks";
 import type { LoginResponse, PaginatedResponse } from "@repo/api-contract";
 
 const BASE = process.env.SUPPLY_SYNC_API_URL ?? "http://localhost:8000/api/v1";
 let token: string | undefined;
-export const caller = new AsyncLocalStorage<string>();
 
 async function login(): Promise<void> {
   const email = process.env.SUPPLY_SYNC_EMAIL;
@@ -19,15 +17,15 @@ async function login(): Promise<void> {
 }
 
 export async function api<T>(path: string, body?: unknown, retry = true): Promise<T> {
-  const bearer = caller.getStore();
-  if (!bearer && !token) await login();
+  if (!token) await login();
   const res = await fetch(BASE + path, {
     method: body === undefined ? "GET" : "POST",
-    headers: { authorization: `Bearer ${bearer ?? token}`, ...(body === undefined ? {} : { "content-type": "application/json" }) },
+    headers: { authorization: `Bearer ${token}`, ...(body === undefined ? {} : { "content-type": "application/json" }) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  if (res.status === 401 && retry && !bearer) {
+  if (res.status === 401 && retry) {
     token = undefined;
+    await login();
     return api<T>(path, body, false);
   }
   const data = (await res.json().catch(() => null)) as { code?: string; message?: string } | null;
@@ -44,10 +42,15 @@ const query = (params: Params): string => {
   return s ? `?${s}` : "";
 };
 
-export async function all<T>(path: string, params: Params = {}): Promise<T[]> {
+export async function all<T>(
+  path: string,
+  params: Params = {},
+  maxItems = 5_000,
+): Promise<T[]> {
   const items: T[] = [];
-  for (let page = 1; page <= 50; page++) {
-    const r = await api<PaginatedResponse<T>>(path + query({ ...params, page, page_size: 100 }));
+  for (let page = 1; page <= 50 && items.length < maxItems; page++) {
+    const pageSize = Math.min(100, maxItems - items.length);
+    const r = await api<PaginatedResponse<T>>(path + query({ ...params, page, page_size: pageSize }));
     items.push(...r.items);
     if (items.length >= r.total || r.items.length === 0) break;
   }

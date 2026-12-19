@@ -1,50 +1,91 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import type { AiChatResponse, BusinessSummary } from "@repo/api-contract";
+import type {
+  AiChatResponse,
+  BusinessSummary,
+  Order,
+  Product,
+  Shortfall,
+  StockMovement,
+} from "@repo/api-contract";
 import { readJsonBody, sendJson } from "../auth/auth.js";
 import { AiError, askWithTools, isAiConfigured, writeText, type ToolDeclaration } from "./gemini.js";
-import { getCompanyName } from "../settings/settings.js";
 import * as q from "./queries.js";
-
-const company = async () => {
-  const name = await getCompanyName();
-  return name ? ` for ${name}` : "";
-};
 
 const dateArg = (d: string) => ({ type: "STRING" as const, description: d });
 const tools: ToolDeclaration[] = [
-  { name: "list_products", description: "Every product with current stock, minimum, target, supplier and unit cost." },
+  { name: "list_products", description: "Up to 100 product names, SKUs, units and current/minimum/target stock levels." },
   { name: "get_stock", description: "Current stock of one product against its minimum and target.", parameters: { type: "OBJECT", properties: { product: { type: "STRING", description: "Product name or SKU" } } } },
-  { name: "list_low_stock", description: "Products at or below their minimum stock." },
-  { name: "get_pending_orders", description: "Reorder requests waiting for manager approval." },
+  { name: "list_low_stock", description: "Up to 100 products at or below their minimum stock." },
+  { name: "get_pending_orders", description: "Up to 50 reorder requests waiting for manager approval." },
   {
     name: "query_movements",
-    description: "Stock movements, newest first, optionally filtered by product, type and date range.",
+    description: "Up to 50 stock movements, newest first, optionally filtered by product, type and date range.",
     parameters: { type: "OBJECT", properties: { product: { type: "STRING", description: "Product name or SKU" }, type: { type: "STRING", description: "IN, OUT or ADJUSTMENT" }, date_from: dateArg("YYYY-MM-DD"), date_to: dateArg("YYYY-MM-DD, inclusive") } },
   },
-  { name: "get_shortfalls", description: "Deliveries that arrived short, optionally in a date range.", parameters: { type: "OBJECT", properties: { date_from: dateArg("YYYY-MM-DD"), date_to: dateArg("YYYY-MM-DD, inclusive") } } },
+  { name: "get_shortfalls", description: "Up to 50 deliveries that arrived short, optionally in a date range.", parameters: { type: "OBJECT", properties: { date_from: dateArg("YYYY-MM-DD"), date_to: dateArg("YYYY-MM-DD, inclusive") } } },
   {
     name: "get_top_moving_products",
-    description: "Products ranked by total quantity moved in a date range.",
+    description: "Up to 20 products ranked by total quantity moved in a date range.",
     parameters: { type: "OBJECT", properties: { date_from: dateArg("YYYY-MM-DD"), date_to: dateArg("YYYY-MM-DD, inclusive"), limit: { type: "INTEGER", description: "How many, default 5" } } },
   },
 ];
 
+const productContext = (p: Product) => ({
+  name: p.name,
+  sku: p.sku,
+  unit: p.unit,
+  current_stock: p.current_stock,
+  minimum_stock: p.minimum_stock,
+  target_stock: p.target_stock,
+});
+
+const orderContext = (o: Order) => ({
+  product_name: o.product_name,
+  quantity: o.quantity,
+  received_quantity: o.received_quantity,
+  status: o.status,
+  is_automatic: o.is_automatic,
+  created_at: o.created_at,
+  ordered_at: o.ordered_at,
+  received_at: o.received_at,
+});
+
+const movementContext = (m: StockMovement) => ({
+  product_name: m.product_name,
+  product_sku: m.product_sku,
+  quantity: m.quantity,
+  movement_type: m.movement_type,
+  timestamp: m.timestamp,
+});
+
+const shortfallContext = (s: Shortfall) => ({
+  product_name: s.product_name,
+  ordered_quantity: s.ordered_quantity,
+  received_quantity: s.received_quantity,
+  shortfall_quantity: s.shortfall_quantity,
+  recorded_at: s.recorded_at,
+});
+
 async function run(name: string, args: Record<string, unknown>): Promise<unknown> {
   switch (name) {
-    case "list_products": return q.listProducts();
-    case "get_stock": return q.getStock(args.product);
-    case "list_low_stock": return q.listLowStock();
-    case "get_pending_orders": return q.getPendingOrders();
-    case "query_movements": return q.queryMovements(args);
-    case "get_shortfalls": return q.getShortfalls(args);
-    case "get_top_moving_products": return q.topMovingProducts(args);
+    case "list_products": return (await q.listProducts()).slice(0, 100).map(productContext);
+    case "get_stock": return productContext(await q.getStock(args.product));
+    case "list_low_stock": return (await q.listLowStock()).slice(0, 100).map(productContext);
+    case "get_pending_orders": return (await q.getPendingOrders()).map(orderContext);
+    case "query_movements": return (await q.queryMovements(args)).map(movementContext);
+    case "get_shortfalls": return (await q.getShortfalls(args)).map(shortfallContext);
+    case "get_top_moving_products":
+      return (await q.topMovingProducts(args)).map(({ product_name, movement_quantity }) => ({
+        product_name,
+        movement_quantity,
+      }));
     default: throw new q.QueryError(`unknown function ${name}`);
   }
 }
 
-const system = (co: string) =>
-  `You are the inventory assistant${co}. Today is ${new Date().toISOString().slice(0, 10)}. ` +
-  `Money is in Nepali rupees (Rs). Answer only from the results of the functions you call, never from memory, and never invent products, quantities, dates or orders. ` +
+const system = () =>
+  `You are the inventory assistant. Today is ${new Date().toISOString().slice(0, 10)}. ` +
+  `Answer only from the results of the functions you call, never from memory, and never invent products, quantities, dates or orders. ` +
   `If a function returns an error or nothing, say so plainly. Call a function whenever the question needs data. Keep answers short and concrete: ` +
   `lead with the answer, then list the products with their numbers. Plain text only, no markdown tables. You can only read data; you cannot change anything.`;
 
@@ -67,7 +108,7 @@ export async function handleAiChat(request: IncomingMessage, response: ServerRes
   const supporting: Record<string, unknown> = {};
   try {
     const answer = await askWithTools({
-      system: system(await company()), message, tools, run,
+      system: system(), message, tools, run,
       onCall: (name, result) => { supporting[name] = result; },
     });
     sendJson(response, 200, { answer, supporting_data: supporting } satisfies AiChatResponse);
@@ -93,19 +134,32 @@ export async function handleAiSummary(response: ServerResponse): Promise<void> {
     const [low, pending, shortfalls, top] = await Promise.all([
       q.listLowStock(), q.getPendingOrders(), q.getShortfalls({ date_from: since }), q.topMovingProducts({ date_from: since, limit: 5 }),
     ]);
-    const data = { low_stock_products: low, pending_orders: pending, recent_shortfalls: shortfalls, top_moving_products: top };
+    const data: Omit<BusinessSummary, "summary" | "source"> = {
+      low_stock_products: low.slice(0, 100).map((p) => ({
+        name: p.name,
+        current_stock: p.current_stock,
+        minimum_stock: p.minimum_stock,
+      })),
+      pending_orders: pending.map((o) => ({
+        product_name: o.product_name,
+        quantity: o.quantity,
+      })),
+      recent_shortfalls: shortfalls.map((s) => ({
+        product_name: s.product_name,
+        shortfall_quantity: s.shortfall_quantity,
+      })),
+      top_moving_products: top.map(({ product_name, movement_quantity }) => ({
+        product_name,
+        movement_quantity,
+      })),
+    };
     let summary = fallbackSummary(data);
     let source: BusinessSummary["source"] = "fallback";
     if (isAiConfigured()) {
       try {
         summary = await writeText(
-          `You write short daily briefings for the manager${await company()}. Use only the data given, never invent figures. Money is in Rs.`,
-          `Write a concise business briefing (under 110 words, plain text, no markdown) covering low-stock products, pending approvals, recent delivery shortfalls and top-moving products, and end with the one thing to do first. Data for the last 30 days:\n${JSON.stringify({
-            low_stock: low.map((p) => ({ name: p.name, stock: p.current_stock, minimum: p.minimum_stock, target: p.target_stock, supplier: p.supplier_name })),
-            pending_orders: pending.map((o) => ({ product: o.product_name, quantity: o.quantity, automatic: o.is_automatic, supplier: o.supplier_name })),
-            shortfalls: shortfalls.map((s) => ({ product: s.product_name, ordered: s.ordered_quantity, received: s.received_quantity })),
-            top_moving: top,
-          })}`,
+          "You write short inventory briefings. Use only the data given and never invent figures.",
+          `Write a concise business briefing (under 110 words, plain text, no markdown) covering low-stock products, pending approvals, recent delivery shortfalls and top-moving products, and end with the one thing to do first. Data for the last 30 days:\n${JSON.stringify(data)}`,
         );
         source = "ai";
       } catch {

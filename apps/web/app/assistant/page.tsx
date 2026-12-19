@@ -179,7 +179,7 @@ function Body() {
 
 export default function Assistant() {
   return (
-    <Screen href="/assistant" title="AI assistant" subtitle="Answers come from live inventory data.">
+    <Screen href="/assistant" title="AI assistant" subtitle="Answers use live inventory data. Do not enter private or confidential information.">
       {() => <Body />}
     </Screen>
   );

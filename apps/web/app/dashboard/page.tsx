@@ -96,10 +96,10 @@ function Body() {
             <div className="flex flex-col gap-3">
               <p className="text-sm leading-relaxed">{sum.summary}</p>
               <div className="flex flex-wrap gap-1.5">
-                {sum.low_stock_products.map((p) => <Badge key={p.id} tone="bad">{p.name} {p.current_stock}/{p.minimum_stock}</Badge>)}
-                {sum.pending_orders.map((o) => <Badge key={o.id} tone="warn">{o.product_name} x{o.quantity}</Badge>)}
-                {sum.recent_shortfalls.map((s) => <Badge key={s.id} tone="bad">{s.product_name} short {s.shortfall_quantity}</Badge>)}
-                {sum.top_moving_products.map((t) => <Badge key={t.product_id} tone="info">{t.product_name} {t.movement_quantity}</Badge>)}
+                {sum.low_stock_products.map((p, i) => <Badge key={`${p.name}-${i}`} tone="bad">{p.name} {p.current_stock}/{p.minimum_stock}</Badge>)}
+                {sum.pending_orders.map((o, i) => <Badge key={`${o.product_name}-${i}`} tone="warn">{o.product_name} x{o.quantity}</Badge>)}
+                {sum.recent_shortfalls.map((s, i) => <Badge key={`${s.product_name}-${i}`} tone="bad">{s.product_name} short {s.shortfall_quantity}</Badge>)}
+                {sum.top_moving_products.map((t, i) => <Badge key={`${t.product_name}-${i}`} tone="info">{t.product_name} {t.movement_quantity}</Badge>)}
               </div>
             </div>
           ) : (

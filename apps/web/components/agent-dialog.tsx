@@ -4,7 +4,6 @@ import { Check, Copy, Plugs } from "@phosphor-icons/react";
 import { useState } from "react";
 import { Button } from "@/components/ds/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { getSession } from "@/lib/session";
 
 const MCP = process.env.NEXT_PUBLIC_MCP_URL ?? "http://localhost:8001/mcp";
 
@@ -39,10 +38,12 @@ export function AgentDialog() {
       <DialogContent className="gap-4 sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Use with your agent</DialogTitle>
-          <DialogDescription className="sr-only">MCP URL and secret key.</DialogDescription>
+          <DialogDescription className="sr-only">MCP URL and connection requirements.</DialogDescription>
         </DialogHeader>
         <Field label="MCP URL" text={MCP} />
-        <Field label="Secret key" text={getSession()?.token ?? ""} />
+        <p className="text-sm text-muted-foreground">
+          Ask your administrator for the separate MCP access key. Do not give your SupplySync API bearer token to an AI agent. MCP returns limited inventory details, so only connect trusted agents.
+        </p>
       </DialogContent>
     </Dialog>
   );

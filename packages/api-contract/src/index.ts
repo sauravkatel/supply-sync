@@ -193,11 +193,14 @@ export interface BusinessSummary {
   summary: string;
   /** "ai" when the model wrote it, "fallback" when it was assembled from the data alone. */
   source?: "ai" | "fallback";
-  low_stock_products: Product[];
-  pending_orders: Order[];
-  recent_shortfalls: Shortfall[];
+  low_stock_products: Array<
+    Pick<Product, "name" | "current_stock" | "minimum_stock">
+  >;
+  pending_orders: Array<Pick<Order, "product_name" | "quantity">>;
+  recent_shortfalls: Array<
+    Pick<Shortfall, "product_name" | "shortfall_quantity">
+  >;
   top_moving_products: Array<{
-    product_id: string;
     product_name: string;
     movement_quantity: number;
   }>;

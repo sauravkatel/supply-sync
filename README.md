@@ -109,10 +109,11 @@ pnpm --filter api seed
 
 It uses the `SUPABASE_DB_URL` or `POSTGRES_URL` configured in `.env`, skips
 existing seeded records when run again, and is disabled when
-`NODE_ENV=production`. The seeded accounts are `seed-admin@supply-sync.local`
-(`DemoSeedAdmin!2026`), `seed-manager@supply-sync.local`
-(`DemoSeedManager!2026`), and `seed-staff@supply-sync.local`
-(`DemoSeedStaff!2026`).
+`NODE_ENV=production`. It adds one Admin account, `test-001` (email
+`test-001@supply-sync.local`, password `TestUser001!2026`), a 12-product
+bakery-supply catalogue, 60 days of stock movements, representative purchase
+orders and a delivery shortfall. Prices are in Nepalese rupees. The account
+and records are for development and testing only.
 
 ## AI assistant
 

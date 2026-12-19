@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "tsx src/main.ts",
-    "start:http": "MCP_PORT=8001 tsx src/main.ts",
+    "start:http": "tsx src/main.ts",
     "check-types": "tsc --noEmit"
   },
   "dependencies": {
