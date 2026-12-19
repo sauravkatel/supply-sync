@@ -102,11 +102,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
               <div className="sp-hero-sun"><div className="sp-hero-sun-core" /></div>
             </div>
             <div className="sp-hero-copy sp-wrap">
-              <a href="#how-it-works" className="sp-hero-pill">
-                <Logo size={18} />
-                <span><b>Reorders</b> without chasing</span>
-                <ArrowRight className="arrow" aria-hidden />
-              </a>
+
               <h1>
                 {title.map((line, l) => (
                   <span className="sp-title-line" key={line}>
