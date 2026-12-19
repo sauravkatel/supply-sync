@@ -1,9 +1,11 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+import { createServer } from "node:http";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { Order, Product, StockMovement, User } from "@repo/api-contract";
 import { z } from "zod";
-import { all, api } from "./api.js";
+import { all, api, caller } from "./api.js";
 
 const STATUS = ["Pending", "Approved", "Ordered", "Received", "Partially Received", "Rejected", "Cancelled"] as const;
 const OPEN = ["Pending", "Approved", "Ordered"];
@@ -11,6 +13,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const date = z.string().optional().describe("YYYY-MM-DD or ISO date-time");
 const productRef = z.string().describe("product name, SKU or id");
 
+function build(writes: boolean) {
 const server = new McpServer({ name: "supply-sync", version: "0.1.0" });
 const register = server.registerTool.bind(server) as unknown as (
   name: string,
@@ -127,7 +130,7 @@ tool("draft_reorder_request",
   }, false);
 
 // project.md keeps the assistant from approving orders or changing stock, so these only exist when opted in
-if (process.env.SUPPLY_SYNC_ALLOW_WRITES === "1") {
+if (writes) {
   const act = (id: string, action: string, body: object = {}) => api<unknown>(`/orders/${id}/${action}`, body);
   const orderId = z.string().describe("order id");
 
@@ -148,4 +151,31 @@ if (process.env.SUPPLY_SYNC_ALLOW_WRITES === "1") {
       api("/stock-movements", { product_id: (await product(ref)).id, movement_type, quantity, note }), false);
 }
 
-await server.connect(new StdioServerTransport());
+return server;
+}
+
+const port = Number(process.env.MCP_PORT);
+if (!port) {
+  await build(process.env.SUPPLY_SYNC_ALLOW_WRITES === "1").connect(new StdioServerTransport());
+} else {
+  // stateless: each request brings its own bearer token and gets its own server
+  createServer((req, res) => {
+    const url = new URL(req.url ?? "/", "http://x");
+    const token = /^Bearer (.+)$/i.exec(req.headers.authorization ?? "")?.[1];
+    if (url.pathname !== "/mcp" || req.method !== "POST" || !token) {
+      res.writeHead(token ? 404 : 401).end();
+      return;
+    }
+    let raw = "";
+    req.on("data", (c: Buffer) => (raw += c));
+    req.on("end", () =>
+      void caller.run(token, async () => {
+        const server = build(url.searchParams.get("writes") === "1");
+        const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+        res.on("close", () => void server.close());
+        await server.connect(transport);
+        await transport.handleRequest(req, res, JSON.parse(raw || "null"));
+      }).catch(() => res.headersSent || res.writeHead(400).end()),
+    );
+  }).listen(port);
+}

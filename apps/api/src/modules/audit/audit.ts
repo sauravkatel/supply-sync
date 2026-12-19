@@ -76,6 +76,14 @@ export async function handleListAuditEntries(
     };
     sendJson(response, 200, result);
   } catch (error) {
+    const code = typeof error === "object" && error !== null && "code" in error ? String((error as { code?: unknown }).code) : "";
+    if (code === "42P01") {
+      sendJson(response, 503, {
+        code: "service_unavailable",
+        message: "Audit log table is missing. Run database/init.sql to create it.",
+      });
+      return;
+    }
     console.error("Audit log lookup failed.", error);
     sendJson(response, 503, {
       code: "service_unavailable",

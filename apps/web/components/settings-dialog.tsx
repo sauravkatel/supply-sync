@@ -101,7 +101,7 @@ export function SettingsDialog({ user, open, onOpenChange }: { user: User; open:
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="gap-4 sm:max-w-lg">
+        <DialogContent className="gap-4 sm:max-w-xl">
           <DialogHeader>
             <DialogTitle>Settings</DialogTitle>
             <DialogDescription className="sr-only">Members and company name.</DialogDescription>
@@ -120,24 +120,29 @@ export function SettingsDialog({ user, open, onOpenChange }: { user: User; open:
                   <Select label="Your position" value={user.role} onValueChange={(v) => void setOwnRole(v as Role)} options={options} />
                 </div>
               ) : null}
-              <ul className="flex flex-col divide-y overflow-y-auto">
+              <ul className="flex flex-col divide-y overflow-x-hidden overflow-y-auto">
                 {(members ?? []).map((m) => (
-                  <li key={m.id} className="flex items-center gap-3 py-2.5">
+                  <li key={m.id} className="flex items-center gap-3 py-3">
                     <Avatar className="size-8"><AvatarFallback className="text-xs font-semibold">{initials(m.name)}</AvatarFallback></Avatar>
                     <div className="grid min-w-0 flex-1 leading-tight">
                       <span className="truncate text-sm font-medium">{m.name}{m.id === user.id ? " (you)" : ""}</span>
                       <span className="truncate text-xs text-muted-foreground">{m.email}</span>
                     </div>
                     {m.id === user.id ? (
-                      <div className="w-40"><Select aria-label="Your position" value={m.role} onValueChange={(v) => void setOwnRole(v as Role)} options={options} /></div>
+                      <>
+                        <div className="w-40"><Select aria-label="Your position" value={m.role} onValueChange={(v) => void setOwnRole(v as Role)} options={options} /></div>
+                        {isAdmin ? <div className="w-[4.5rem]" /> : null}
+                      </>
                     ) : isAdmin ? (
                       <>
                         <div className="w-40"><Select aria-label={`Role of ${m.name}`} value={m.role} onValueChange={(v) => void setRole(m.id, v as Role)} options={options} /></div>
-                        {confirm === m.id ? (
-                          <Button size="sm" variant="danger" disabled={busy} onClick={() => void remove(m.id)}>Confirm</Button>
-                        ) : (
-                          <Button size="sm" variant="ghost" className="text-muted-foreground hover:text-destructive" onClick={() => setConfirm(m.id)}>Remove</Button>
-                        )}
+                        <div className="w-[4.5rem] text-right">
+                          {confirm === m.id ? (
+                            <Button size="sm" variant="danger" disabled={busy} onClick={() => void remove(m.id)}>Confirm</Button>
+                          ) : (
+                            <Button size="sm" variant="ghost" className="text-muted-foreground hover:text-destructive" onClick={() => setConfirm(m.id)}>Remove</Button>
+                          )}
+                        </div>
                       </>
                     ) : (
                       <Badge tone={m.role === "Admin" ? "ok" : "neutral"}>{m.role}</Badge>

@@ -7,6 +7,7 @@ import { Card } from "@/components/ds/card";
 import { DataTable, type Column } from "@/components/ds/data-table";
 import { Input, Select } from "@/components/ds/input";
 import { useEffect, useState } from "react";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { LoadError } from "../../components/load-error";
 import { Screen } from "../../components/screen";
@@ -24,6 +25,7 @@ function Body({ user }: { user: User }) {
   const products = useLoad(api.products);
   const [panel, setPanel] = useState<Panel>();
   const [creating, setCreating] = useState(false);
+  const [view, setView] = useState("all");
   useEffect(() => {
     const open = () => {
       if (location.hash !== "#new") return;
@@ -84,6 +86,8 @@ function Body({ user }: { user: User }) {
     });
   };
 
+  const OPEN = ["Approved", "Ordered", "Partially Received"];
+  const inView = (o: Order) => view === "all" || (view === "open" ? OPEN.includes(o.status) : view === "closed" ? o.status !== "Pending" && !OPEN.includes(o.status) : o.status === view);
   const cols: Column<Order>[] = [
     { key: "p", header: "Product", render: (o) => <><strong>{o.product_name}</strong><div className="text-xs text-muted-foreground">{o.supplier_name}</div></> },
     { key: "q", header: "Ordered", numeric: true, render: (o) => o.quantity },
@@ -91,10 +95,12 @@ function Body({ user }: { user: User }) {
     {
       key: "s", header: "Status",
       render: (o) => (
-        <div className="flex items-center gap-1.5">
-          <Badge tone={orderTone[o.status]}>{o.status}</Badge>
-          {o.is_automatic ? <Badge tone="info">Auto</Badge> : null}
-          {o.status === "Partially Received" ? <Badge tone="bad">Short {o.quantity - o.received_quantity}</Badge> : null}
+        <div className="flex flex-col items-start gap-1">
+          <div className="flex items-center gap-1.5">
+            <Badge tone={orderTone[o.status]}>{o.status}</Badge>
+            {o.is_automatic ? <Badge tone="info">Auto</Badge> : null}
+            {o.status === "Partially Received" ? <Badge tone="bad">Short {o.quantity - o.received_quantity}</Badge> : null}
+          </div>
           {o.rejection_note ? <span className="max-w-56 truncate text-xs text-muted-foreground" title={o.rejection_note}>{o.rejection_note}</span> : null}
         </div>
       ),
@@ -103,7 +109,7 @@ function Body({ user }: { user: User }) {
     {
       key: "a", header: "",
       render: (o) => (
-        <span className="inline-flex flex-wrap gap-2">
+        <span className="flex items-center justify-end gap-2 whitespace-nowrap">
           {isMgr && o.status === "Pending" ? <><Button size="sm" onClick={() => void run(async () => { await api.approve(o.id); })}>Approve</Button><Button size="sm" variant="danger" onClick={() => setPanel({ kind: "reject", o })}>Reject</Button></> : null}
           {!isMgr && o.status === "Pending" ? <span className="text-xs text-muted-foreground">Needs manager approval</span> : null}
           {isMgr && o.status === "Approved" ? <Button size="sm" onClick={() => void run(async () => { await api.markOrdered(o.id); })}>Mark ordered</Button> : null}
@@ -153,8 +159,8 @@ function Body({ user }: { user: User }) {
           </form>
         </DialogContent>
       </Dialog>
-      <Card flush title="All orders" action={<Button size="sm" onClick={() => setCreating(true)}>New reorder request</Button>}>
-        <DataTable columns={cols} rows={orders.data?.items ?? []} rowKey={(o) => o.id} loading={orders.loading} empty="No reorder requests yet." />
+      <Card flush title="Orders" action={<div className="flex flex-wrap items-center gap-3"><Tabs value={view} onValueChange={setView}><TabsList><TabsTrigger value="all">All</TabsTrigger><TabsTrigger value="Pending">Pending</TabsTrigger><TabsTrigger value="open">Open</TabsTrigger><TabsTrigger value="closed">Closed</TabsTrigger></TabsList></Tabs><Button size="sm" onClick={() => setCreating(true)}>New reorder request</Button></div>}>
+        <DataTable columns={cols} rows={(orders.data?.items ?? []).filter(inView)} rowKey={(o) => o.id} loading={orders.loading} empty="No reorder requests yet." />
       </Card>
     </>
   );

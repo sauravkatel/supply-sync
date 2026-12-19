@@ -32,7 +32,7 @@ function Body() {
 export default function Audit() {
   return (
     <Screen href="/audit" title="Audit log" subtitle="Who changed what, newest first.">
-      {() => <Body />}
+      {(user) => user.role === "Warehouse Staff" ? <p className="text-sm text-muted-foreground">Only Admin and Manager can view the audit log.</p> : <Body />}
     </Screen>
   );
 }

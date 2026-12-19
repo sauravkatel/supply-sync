@@ -32,3 +32,7 @@ Start the API, then add this to the Claude Desktop config (`claude_desktop_confi
 ```
 
 Leave out `SUPPLY_SYNC_ALLOW_WRITES` for read-only access. Use an Admin account to get every tool.
+
+## Remote (HTTP)
+
+`pnpm --filter mcp start:http` serves `http://localhost:8001/mcp`. Send the user token as `Authorization: Bearer <token>`; add `?writes=1` to enable write tools. Set `MCP_PORT` to change the port.

@@ -9,6 +9,7 @@ import { Card } from "@/components/ds/card";
 import { DataTable, type Column } from "@/components/ds/data-table";
 import { Notice } from "@/components/ds/notice";
 import { StatStrip } from "@/components/ds/stat-card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MovementChart } from "../../components/movement-chart";
 import { Screen } from "../../components/screen";
@@ -38,6 +39,16 @@ function More({ href, children }: { href: string; children: ReactNode }) {
   );
 }
 
+function Wait() {
+  return (
+    <>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-24" />)}</div>
+      <Skeleton className="h-72" />
+      <div className="grid gap-4 lg:grid-cols-3"><Skeleton className="h-64 lg:col-span-2" /><Skeleton className="h-64" /></div>
+    </>
+  );
+}
+
 function Body() {
   const { data, error } = useLoad(api.dashboard);
   const products = useLoad(api.products);
@@ -47,7 +58,7 @@ function Body() {
   const gen = () => api.summary().then(setSum, (e: unknown) => setSumErr(errMsg(e)));
 
   if (error) return <Notice bad>{error}</Notice>;
-  if (!data) return null;
+  if (!data) return <Wait />;
   const n = products.data?.items.length;
   return (
     <>

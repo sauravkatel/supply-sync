@@ -8,7 +8,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { AgentDialog } from "../../components/agent-dialog";
 import { Screen } from "../../components/screen";
-import type { User } from "@repo/api-contract";
 import { api } from "../../lib/api";
 import { errMsg } from "../../lib/use-load";
 
@@ -60,7 +59,7 @@ function Bubble({ m }: { m: Msg }) {
   );
 }
 
-function Body({ user }: { user: User }) {
+function Body() {
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -89,13 +88,12 @@ function Body({ user }: { user: User }) {
 
   const empty = msgs.length === 0;
   return (
-    <div className="mx-auto flex min-h-[calc(100svh-13rem)] w-full max-w-3xl flex-1 flex-col">
-      <div className="flex justify-end"><AgentDialog user={user} /></div>
-      <div className="flex flex-1 flex-col gap-6 pb-8">
+    <div className="mx-auto flex h-[calc(100svh-11rem)] w-full max-w-3xl flex-col">
+      <div className={cn("flex min-h-0 flex-1 flex-col gap-6 pb-4", !empty && "overflow-y-auto")}>
         {empty ? (
-          <div className="my-auto flex flex-col items-center gap-8 py-10">
+          <div className="my-auto flex flex-col items-center gap-4 py-2">
             <div className="flex flex-col items-center gap-3 text-center">
-              <div className="grid size-12 place-items-center rounded-full bg-[#2b2b2f] text-neutral-200">
+              <div className="hidden size-12 place-items-center [@media(min-height:720px)]:grid rounded-full bg-[#2b2b2f] text-neutral-200">
                 <Sparkles className="size-6" />
               </div>
               <h2 className="text-xl font-semibold tracking-tight">What do you want to know about your stock?</h2>
@@ -107,11 +105,11 @@ function Body({ user }: { user: User }) {
                   key={q}
                   variant="secondary"
                   onClick={() => void ask(q)}
-                  className="h-auto flex-col items-start gap-2 rounded-xl bg-muted px-4 py-3.5 text-left whitespace-normal hover:bg-accent dark:bg-muted dark:hover:bg-accent"
+                  className="h-auto flex-col items-start gap-1.5 rounded-xl bg-muted px-4 py-3 text-left whitespace-normal hover:bg-accent dark:bg-muted dark:hover:bg-accent"
                 >
                   <Icon className="size-4 text-neutral-500" />
                   <span className="text-sm font-medium">{q}</span>
-                  <span className="text-xs font-normal text-muted-foreground">{hint}</span>
+                  <span className="hidden text-xs font-normal text-muted-foreground [@media(min-height:720px)]:block">{hint}</span>
                 </Button>
               ))}
             </div>
@@ -134,7 +132,7 @@ function Body({ user }: { user: User }) {
         <div ref={end} />
       </div>
 
-      <div className="sticky bottom-6 bg-background/80 pt-3 backdrop-blur">
+      <div className="shrink-0 pt-2">
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -173,6 +171,7 @@ function Body({ user }: { user: User }) {
             <ArrowUp className="size-4" />
           </Button>
         </form>
+        <div className="flex justify-center pt-1.5"><AgentDialog /></div>
       </div>
     </div>
   );
@@ -181,7 +180,7 @@ function Body({ user }: { user: User }) {
 export default function Assistant() {
   return (
     <Screen href="/assistant" title="AI assistant" subtitle="Answers come from live inventory data.">
-      {(user) => <Body user={user} />}
+      {() => <Body />}
     </Screen>
   );
 }

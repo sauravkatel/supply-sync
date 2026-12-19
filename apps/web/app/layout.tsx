@@ -20,7 +20,7 @@ export default function RootLayout({
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{var t=(function(v){return v==="light"||v==="dark"||v==="ember-light"?v:matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"})(localStorage.getItem("ss-theme"));document.documentElement.classList.toggle("dark",t==="dark");document.documentElement.classList.toggle("ember-light",t==="ember-light")}catch(e){}`,
+            __html: `try{var t=(function(v){return v==="light"||v==="dark"||v==="ember-light"||v==="system"?v:"ember-light"})(localStorage.getItem("ss-theme"));var r=t==="system"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):t;document.documentElement.classList.toggle("dark",r==="dark");document.documentElement.classList.toggle("ember-light",r==="ember-light")}catch(e){}`,
           }}
         />
       </head>

@@ -46,14 +46,14 @@ function Face({ user, className }: { user: User; className?: string }) {
 }
 
 export function NavUser({ user, onSignOut }: { user: User; onSignOut: () => void }) {
-  const [theme, setTheme] = useState<Theme>("system");
+  const [theme, setTheme] = useState<Theme>("ember-light");
   const [copied, setCopied] = useState(false);
   const [settings, setSettings] = useState(false);
   const [switching, setSwitching] = useState<string>();
   useEffect(() => {
     try {
       const t = localStorage.getItem("ss-theme");
-      setTheme(t === "light" || t === "dark" || t === "ember-light" ? t : "system");
+      setTheme(t === "light" || t === "dark" || t === "ember-light" || t === "system" ? t : "ember-light");
     } catch {}
   }, []);
   const pick = (t: Theme) => {
@@ -96,14 +96,11 @@ export function NavUser({ user, onSignOut }: { user: User; onSignOut: () => void
               <ChevronUp className="ml-auto size-4 shrink-0 text-neutral-500 transition-transform duration-200 group-data-[state=open]/acct:rotate-180" />
             </SidebarMenuButton>
           </DropdownMenuTrigger>
-          <DropdownMenuContent className="w-(--radix-dropdown-menu-trigger-width) min-w-60 rounded-xl p-1.5 shadow-2xl" side="top" align="center" sideOffset={8}>
+          <DropdownMenuContent className="w-(--radix-dropdown-menu-trigger-width) min-w-64 rounded-xl p-1.5 shadow-2xl" side="top" align="center" sideOffset={8}>
             <div className="flex items-center gap-3 px-3 py-3">
               <Face user={user} className="size-10 text-sm" />
               <div className="grid min-w-0 flex-1 justify-items-start">
-                <span className="flex max-w-full items-center gap-1.5 text-sm font-semibold">
-                  <span className="truncate">{user.name}</span>
-                  <span className="shrink-0 text-[11px] font-normal text-muted-foreground">· {user.role}</span>
-                </span>
+                <span className="max-w-full truncate text-sm font-semibold">{user.name}</span>
                 <Button
                   type="button"
                   variant="ghost"
@@ -114,6 +111,7 @@ export function NavUser({ user, onSignOut }: { user: User; onSignOut: () => void
                   <span className="truncate">{copied ? "Copied to clipboard" : user.email}</span>
                 </Button>
               </div>
+              <span className="shrink-0 self-start rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">{user.role}</span>
             </div>
             <DropdownMenuSeparator className="mx-1" />
             {!isRemoteApi ? (
@@ -136,15 +134,14 @@ export function NavUser({ user, onSignOut }: { user: User; onSignOut: () => void
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
             ) : null}
-            <div className={cn("flex items-center rounded-lg px-3 py-1 text-sm", "h-10 gap-3 [&_svg]:size-4")}>
-              <Palette className="text-neutral-700 dark:text-neutral-400" />
-              <span className="flex-1">Theme</span>
+            <div className="flex flex-col gap-2 px-3 py-2 text-sm [&_svg]:size-4">
+              <span className="flex items-center gap-3"><Palette className="text-neutral-700 dark:text-neutral-400" />Theme</span>
               <ToggleGroup
                 type="single"
                 value={theme}
                 onValueChange={(v) => v && pick(v as Theme)}
                 aria-label="Theme"
-                className="gap-0.5 rounded-lg bg-muted p-0.5"
+                className="w-full gap-0.5 rounded-lg bg-muted p-0.5"
               >
                 {themes.map(({ value, label, icon: Icon }) => (
                   <ToggleGroupItem
@@ -152,7 +149,7 @@ export function NavUser({ user, onSignOut }: { user: User; onSignOut: () => void
                     value={value}
                     aria-label={label}
                     title={label}
-                    className="size-7 min-w-7 rounded-md px-0 text-neutral-500 transition-colors hover:bg-transparent hover:text-foreground data-[state=on]:bg-accent data-[state=on]:text-foreground data-[state=on]:hover:bg-accent"
+                    className="h-8 flex-1 rounded-md px-0 text-neutral-500 transition-colors hover:bg-transparent hover:text-foreground data-[state=on]:bg-accent data-[state=on]:text-foreground data-[state=on]:hover:bg-accent"
                   >
                     <Icon weight="bold" />
                   </ToggleGroupItem>

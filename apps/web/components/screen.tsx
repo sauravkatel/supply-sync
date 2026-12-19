@@ -17,7 +17,7 @@ import { useCompany } from "../lib/company";
 import { ApiFail } from "../lib/mock";
 import { getSession, setSession } from "../lib/session";
 
-const nav: { href: string; label: string; Icon: typeof Package }[] = [
+const nav: { href: string; label: string; Icon: typeof Package; roles?: User["role"][] }[] = [
   { href: "/dashboard", label: "Dashboard", Icon: LayoutDashboard },
   { href: "/products", label: "Products", Icon: Package },
   { href: "/suppliers", label: "Suppliers", Icon: Truck },
@@ -26,7 +26,7 @@ const nav: { href: string; label: string; Icon: typeof Package }[] = [
   { href: "/movements", label: "Stock movements", Icon: ArrowLeftRight },
   { href: "/orders", label: "Orders", Icon: ClipboardList },
   { href: "/assistant", label: "AI assistant", Icon: Sparkles },
-  { href: "/audit", label: "Audit log", Icon: ListChecks },
+  { href: "/audit", label: "Audit log", Icon: ListChecks, roles: ["Admin", "Manager"] },
 ];
 
 export function Screen({
@@ -52,6 +52,7 @@ export function Screen({
       return;
     }
 
+    if (session.user) setUser(session.user);
     void api.me().then((authenticatedUser) => {
       if (!active) return;
       setSession({ token: session.token, user: authenticatedUser });
@@ -99,7 +100,7 @@ export function Screen({
           <SidebarGroup>
             <SidebarGroupContent>
               <SidebarMenu>
-                {nav.map(({ href: h, label, Icon }) => (
+                {nav.filter((item) => !item.roles || item.roles.includes(user.role)).map(({ href: h, label, Icon }) => (
                   <SidebarMenuItem key={h}>
                     <SidebarMenuButton asChild isActive={h === href} className="h-10 gap-3 px-3 text-[15px] [&>svg]:size-[18px]">
                       <a href={h}>
