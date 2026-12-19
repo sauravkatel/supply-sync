@@ -117,9 +117,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
               <p>SupplySync tracks every stock movement, raises a reorder request when stock runs low and sends it to a manager for approval.</p>
               <div className="sp-hero-actions">
                 <CopyChip label="git clone" text={REPO} />
-                <Link href="/login" className="sp-btn sp-btn-light">
-                  Sign in <ArrowRight className="arrow" aria-hidden />
-                </Link>
               </div>
             </div>
           </div>
