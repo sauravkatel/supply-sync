@@ -20,9 +20,9 @@ pnpm --filter api dev
 ```
 
 The Compose service creates the `supply_sync` database and initializes the
-`public.users`, `public.products`, and `public.stock_movements` tables on its
-first start. The local connection string is kept in the ignored repository-root
-`.env` file.
+`public.users`, `public.products`, `public.stock_movements`, `public.orders`,
+and `public.delivery_shortfalls` tables on its first start. The local connection
+string is kept in the ignored repository-root `.env` file.
 
 To create the first local Admin, set `INITIAL_ADMIN_EMAIL` and
 `INITIAL_ADMIN_PASSWORD` in `.env` before starting the API. You can optionally

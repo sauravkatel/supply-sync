@@ -201,7 +201,9 @@ async function handleRequest(
   ) {
     const segments = pathname.split("/").filter(Boolean);
     const orderId =
-      route.operationId === "getOrder" ? (segments.at(-1) ?? "") : (segments.at(-2) ?? "");
+      route.operationId === "getOrder"
+        ? (segments.at(-1) ?? "")
+        : (segments.at(-2) ?? "");
 
     if (route.operationId === "getOrder") {
       await handleGetOrder(orderId, response);
