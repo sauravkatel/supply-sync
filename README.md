@@ -52,7 +52,9 @@ The authenticated `GET /api/v1/dashboard` endpoint returns current low-stock,
 pending-approval, delivery-shortfall, and inventory-value metrics, the eight
 most recent stock movements, and daily IN/OUT totals for the last 14 days.
 The API accepts browser requests from `http://localhost:3000` by default; set
-`WEB_ORIGIN` to the exact web origin when running the client elsewhere.
+`WEB_ORIGIN` to the exact web origin when running the client elsewhere. For
+multiple web origins, set `WEB_ORIGIN` to a comma-separated list of exact
+origins.
 
 The web client uses `http://localhost:8000/api/v1` by default, so start the API
 and then run `pnpm --filter web dev` to use database-backed login and signup.

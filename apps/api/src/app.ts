@@ -97,6 +97,10 @@ const registeredRoutes: readonly RegisteredRoute[] = featureRoutes.map(
     ),
   }),
 );
+const corsAllowedMethods = [
+  ...new Set(registeredRoutes.map((route) => route.method)),
+  "OPTIONS",
+].join(", ");
 
 async function handleRequest(
   request: IncomingMessage,
@@ -350,18 +354,20 @@ export function handleApiRequest(
   response: ServerResponse,
 ): void {
   const origin = request.headers.origin;
-  const allowedOrigin = process.env.WEB_ORIGIN ?? "http://localhost:3000";
-  if (origin === allowedOrigin) {
-    response.setHeader("access-control-allow-origin", allowedOrigin);
-    response.setHeader("vary", "Origin");
+  const allowedOrigins = (
+    "*"
+  )
+    .split(",")
+    .map((allowedOrigin) => allowedOrigin.trim())
+    .filter(Boolean);
+  response.setHeader("vary", "Origin");
+  if (origin && allowedOrigins.includes(origin)) {
+    response.setHeader("access-control-allow-origin", origin);
     response.setHeader(
       "access-control-allow-headers",
       "authorization, content-type",
     );
-    response.setHeader(
-      "access-control-allow-methods",
-      "GET, POST, PATCH, OPTIONS",
-    );
+    response.setHeader("access-control-allow-methods", corsAllowedMethods);
   }
   void handleRequest(request, response).catch((error) => {
     console.error("API request failed.", error);
