@@ -11,8 +11,17 @@ and shared TypeScript request/response types are exported by `@repo/api-contract
 
 ## Database
 
-The API connects to PostgreSQL using `pg`. For local development, copy
-`.env.example` to `.env`, then start the database and API:
+The API connects to PostgreSQL using `pg`, so it can use either a Supabase
+project database or the local Docker database. To connect to Supabase, copy
+`.env.example` to `.env`, set `SUPABASE_DB_URL` to the database connection
+string from your Supabase project's **Connect** dialog, and run
+`database/init.sql` in the Supabase SQL Editor to create the required tables.
+If your network does not support IPv6, choose **Session pooler** in the Connect
+dialog; Supabase's direct database endpoint requires IPv6 unless the project
+has the IPv4 add-on. `SUPABASE_DB_URL` takes precedence over `POSTGRES_URL`.
+
+For local development, leave `SUPABASE_DB_URL` empty and start the local
+database and API:
 
 ```sh
 docker compose up -d postgres
@@ -21,8 +30,8 @@ pnpm --filter api dev
 
 The Compose service creates the `supply_sync` database and initializes the
 `public.users`, `public.products`, `public.stock_movements`, `public.orders`,
-and `public.delivery_shortfalls` tables on its first start. The local connection
-string is kept in the ignored repository-root `.env` file.
+and `public.delivery_shortfalls` tables on its first start. The local
+`POSTGRES_URL` is kept in the ignored repository-root `.env` file.
 
 To create the first local Admin, set `INITIAL_ADMIN_EMAIL` and
 `INITIAL_ADMIN_PASSWORD` in `.env` before starting the API. You can optionally
@@ -35,3 +44,56 @@ If the database volume already existed, apply the updated initializer once with:
 ```sh
 docker compose exec -T postgres psql -U supply_sync -d supply_sync < database/init.sql
 ```
+
+## Dashboard and administration API
+
+The authenticated `GET /api/v1/dashboard` endpoint returns current low-stock,
+pending-approval, delivery-shortfall, and inventory-value metrics, the eight
+most recent stock movements, and daily IN/OUT totals for the last seven days.
+The API accepts browser requests from `http://localhost:3000` by default; set
+`WEB_ORIGIN` to the exact web origin when running the client elsewhere.
+
+The Admin-only `GET /api/v1/admin/overview` endpoint reports live counts and
+inventory value from PostgreSQL. `GET /api/v1/admin/users` lists persisted
+accounts and supports `page`, `page_size`, `search`, `role`, and `active`
+filters. Admins can update a user's `name`, `email`, `role`, `password`, and
+`is_active` fields with `PATCH /api/v1/admin/users/{user_id}`. Password updates
+must be at least 12 characters. Deactivating an account blocks its next
+authenticated request, and the last active Admin cannot be demoted or
+deactivated.
+
+The database initializer adds the `is_active` user column. For an existing
+Supabase database, run `database/init.sql` again in the SQL Editor before using
+the administration endpoints. For an existing local database, apply it with:
+
+```sh
+docker compose exec -T postgres psql -U supply_sync -d supply_sync < database/init.sql
+```
+
+Admins can reset the development/demo inventory with
+`POST /api/v1/admin/reset`. The reset is disabled when `NODE_ENV=production`.
+It replaces products, movements, orders, and delivery shortfalls with 12 demo
+products, 60 days of stock history, and representative order/shortfall records;
+it also creates or refreshes these demo accounts:
+
+| Role            | Email                       | Password           |
+| --------------- | --------------------------- | ------------------ |
+| Admin           | `admin@supply-sync.local`   | `DemoAdmin!2026`   |
+| Manager         | `manager@supply-sync.local` | `DemoManager!2026` |
+| Warehouse Staff | `staff@supply-sync.local`   | `DemoStaff!2026`   |
+
+The reset endpoint requires an authenticated Admin bearer token.
+
+To add the same type of sample data without deleting or replacing existing
+records, run the API seed command from the repository root:
+
+```sh
+pnpm --filter api seed
+```
+
+It uses the `SUPABASE_DB_URL` or `POSTGRES_URL` configured in `.env`, skips
+existing seeded records when run again, and is disabled when
+`NODE_ENV=production`. The seeded accounts are `seed-admin@supply-sync.local`
+(`DemoSeedAdmin!2026`), `seed-manager@supply-sync.local`
+(`DemoSeedManager!2026`), and `seed-staff@supply-sync.local`
+(`DemoSeedStaff!2026`).

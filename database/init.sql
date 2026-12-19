@@ -4,8 +4,12 @@ CREATE TABLE IF NOT EXISTS public.users (
   email text NOT NULL UNIQUE,
   role text NOT NULL CHECK (role IN ('Admin', 'Manager', 'Warehouse Staff')),
   password_hash text NOT NULL,
+  is_active boolean NOT NULL DEFAULT true,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE public.users
+  ADD COLUMN IF NOT EXISTS is_active boolean NOT NULL DEFAULT true;
 
 CREATE TABLE IF NOT EXISTS public.products (
   id uuid PRIMARY KEY,

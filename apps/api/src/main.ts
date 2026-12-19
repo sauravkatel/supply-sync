@@ -5,10 +5,11 @@ import dotenv from "dotenv";
 dotenv.config({ path: resolve(process.cwd(), "../../.env") });
 
 import { createApiServer } from "./app.js";
+import { isDatabaseConfigured } from "./database.js";
 import { bootstrapInitialAdmin } from "./modules/auth/bootstrap.js";
 
 console.info(
-  `POSTGRES_URL: ${process.env.POSTGRES_URL ? "configured (value redacted)" : "not configured"}`,
+  `Database connection: ${isDatabaseConfigured() ? "configured (value redacted)" : "not configured"}`,
 );
 
 const port = Number(process.env.PORT ?? 8000);

@@ -19,6 +19,10 @@ Both the Next.js frontend and FastAPI backend should use it during development.
   Listing and creating users are available to Admins and Managers; a Manager
   cannot assign the Admin role. Authenticated users may read their own profile.
   New-user passwords are write-only and stored as bcrypt hashes.
+- Admin routes include `GET /admin/overview`, filtered/paginated
+  `GET /admin/users`, and `PATCH /admin/users/{user_id}`. These read and update
+  persisted PostgreSQL data; admins can change user identity, role, password,
+  and active status. The last active Admin cannot be demoted or deactivated.
 
 ## Parallel workflow
 

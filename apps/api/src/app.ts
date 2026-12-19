@@ -14,9 +14,20 @@ import {
   sendUnauthorized,
 } from "./modules/auth/auth.js";
 import { administrationRoutes } from "./modules/administration/routes.js";
+import { handleResetDemoDatabase } from "./modules/administration/administration.js";
+import {
+  handleGetAdminOverview,
+  handleListAdminUsers,
+  handleUpdateAdminUser,
+} from "./modules/administration/management.js";
 import { aiRoutes } from "./modules/ai/routes.js";
 import { authRoutes } from "./modules/auth/routes.js";
 import { dashboardRoutes } from "./modules/dashboard/routes.js";
+import { handleGetDashboard } from "./modules/dashboard/dashboard.js";
+import {
+  handleCreateStockMovement,
+  handleListStockMovements,
+} from "./modules/inventory/inventory.js";
 import { inventoryRoutes } from "./modules/inventory/routes.js";
 import { orderRoutes } from "./modules/orders/routes.js";
 import {
@@ -37,6 +48,7 @@ import {
 } from "./modules/products/products.js";
 import { productRoutes } from "./modules/products/routes.js";
 import { systemRoutes } from "./modules/system/routes.js";
+import { handleGetHealth } from "./modules/system/system.js";
 import { userRoutes } from "./modules/users/routes.js";
 import {
   handleCreateUser,
@@ -81,6 +93,12 @@ async function handleRequest(
   request: IncomingMessage,
   response: ServerResponse,
 ): Promise<void> {
+  if (request.method === "OPTIONS") {
+    response.writeHead(204);
+    response.end();
+    return;
+  }
+
   const method = request.method as HttpMethod | undefined;
   const pathname = new URL(
     request.url ?? "/",
@@ -179,6 +197,16 @@ async function handleRequest(
     return;
   }
 
+  if (route.operationId === "listStockMovements") {
+    await handleListStockMovements(request, response);
+    return;
+  }
+
+  if (route.operationId === "createStockMovement" && authenticatedUser) {
+    await handleCreateStockMovement(request, response, authenticatedUser.id);
+    return;
+  }
+
   if (route.operationId === "listOrders") {
     await handleListOrders(request, response);
     return;
@@ -222,7 +250,33 @@ async function handleRequest(
   }
 
   if (route.operationId === "getHealth") {
-    sendJson(response, 200, { status: "ok" });
+    await handleGetHealth(response);
+    return;
+  }
+
+  if (route.operationId === "getDashboard") {
+    await handleGetDashboard(response);
+    return;
+  }
+
+  if (route.operationId === "getAdminOverview") {
+    await handleGetAdminOverview(response);
+    return;
+  }
+
+  if (route.operationId === "listAdminUsers") {
+    await handleListAdminUsers(request, response);
+    return;
+  }
+
+  if (route.operationId === "updateAdminUser" && authenticatedUser) {
+    const userId = pathname.split("/").filter(Boolean).at(-1) ?? "";
+    await handleUpdateAdminUser(userId, request, authenticatedUser, response);
+    return;
+  }
+
+  if (route.operationId === "resetDemoDatabase") {
+    await handleResetDemoDatabase(response);
     return;
   }
 
@@ -234,6 +288,20 @@ async function handleRequest(
 
 export function createApiServer(): Server {
   return createServer((request, response) => {
+    const origin = request.headers.origin;
+    const allowedOrigin = process.env.WEB_ORIGIN ?? "http://localhost:3000";
+    if (origin === allowedOrigin) {
+      response.setHeader("access-control-allow-origin", allowedOrigin);
+      response.setHeader("vary", "Origin");
+      response.setHeader(
+        "access-control-allow-headers",
+        "authorization, content-type",
+      );
+      response.setHeader(
+        "access-control-allow-methods",
+        "GET, POST, PATCH, OPTIONS",
+      );
+    }
     void handleRequest(request, response).catch((error) => {
       console.error("API request failed.", error);
       if (!response.headersSent) {

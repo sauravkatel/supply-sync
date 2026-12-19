@@ -6,7 +6,7 @@ import type {
   Product,
   UpdateProductRequest,
 } from "@repo/api-contract";
-import { query } from "../../database.js";
+import { isDatabaseConfigured, query } from "../../database.js";
 import { readJsonBody, sendJson } from "../auth/auth.js";
 
 const uuidPattern =
@@ -239,7 +239,7 @@ function fieldColumns(fields: Partial<CreateProductRequest>): ProductField[] {
 }
 
 function ensureDatabaseConfigured(): void {
-  if (!process.env.POSTGRES_URL) {
+  if (!isDatabaseConfigured()) {
     throw new ProductStoreError(
       "Product service is temporarily unavailable.",
       503,

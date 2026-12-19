@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { LoginRequest, LoginResponse, User } from "@repo/api-contract";
 import bcrypt from "bcryptjs";
-import { query } from "../../database.js";
+import { isDatabaseConfigured, query } from "../../database.js";
 
 interface TokenPayload {
   sub: string;
@@ -33,8 +33,8 @@ function normalizeRole(value: unknown): User["role"] {
 }
 
 async function findUserByEmail(email: string): Promise<DatabaseUser | null> {
-  if (!process.env.POSTGRES_URL) {
-    throw new Error("POSTGRES_URL is not configured.");
+  if (!isDatabaseConfigured()) {
+    throw new Error("Database connection is not configured.");
   }
 
   const authResult = await query(
@@ -94,11 +94,13 @@ async function findUserByEmail(email: string): Promise<DatabaseUser | null> {
     columns.has(column),
   );
   const roleColumn = columns.has("role") ? "role" : null;
+  const activeColumn = columns.has("is_active") ? "is_active" : null;
   const selectColumns = [
     "id",
     "email",
     ...(nameColumn ? [nameColumn] : []),
     ...(roleColumn ? [roleColumn] : []),
+    ...(activeColumn ? [activeColumn] : []),
     ...(passwordColumn ? [passwordColumn] : []),
   ];
 
@@ -111,6 +113,9 @@ async function findUserByEmail(email: string): Promise<DatabaseUser | null> {
   );
   const row = userResult.rows[0] as Record<string, unknown> | undefined;
   if (!row) {
+    return null;
+  }
+  if (activeColumn && row[activeColumn] === false) {
     return null;
   }
 
@@ -127,8 +132,8 @@ async function findUserByEmail(email: string): Promise<DatabaseUser | null> {
 }
 
 async function findUserById(id: string): Promise<DatabaseUser | null> {
-  if (!process.env.POSTGRES_URL) {
-    throw new Error("POSTGRES_URL is not configured.");
+  if (!isDatabaseConfigured()) {
+    throw new Error("Database connection is not configured.");
   }
 
   const authResult = await query(
@@ -166,22 +171,52 @@ async function findUserById(id: string): Promise<DatabaseUser | null> {
     };
   }
 
+  const columnsResult = await query(
+    `select column_name
+       from information_schema.columns
+      where table_schema = 'public'
+        and table_name = 'users'`,
+  );
+  const columns = new Set(
+    columnsResult.rows.map((row) => String(row.column_name).toLowerCase()),
+  );
+  if (!columns.has("id") || !columns.has("email")) {
+    return null;
+  }
+  const nameColumn = ["name", "full_name", "display_name"].find((column) =>
+    columns.has(column),
+  );
+  const roleColumn = columns.has("role") ? "role" : null;
+  const activeColumn = columns.has("is_active") ? "is_active" : null;
+  const selectColumns = [
+    "id",
+    "email",
+    ...(nameColumn ? [nameColumn] : []),
+    ...(roleColumn ? [roleColumn] : []),
+    ...(activeColumn ? [activeColumn] : []),
+  ];
   const userResult = await query(
-    `select id, email
+    `select ${selectColumns.join(", ")}
        from public.users
       where id::text = $1
       limit 1`,
     [id],
-  ).catch(() => ({ rows: [] }));
+  );
   const row = userResult.rows[0] as Record<string, unknown> | undefined;
   if (!row) {
     return null;
   }
+  if (activeColumn && row[activeColumn] === false) {
+    return null;
+  }
   return {
     id: String(row.id),
-    name: String(row.email).split("@")[0] ?? String(row.email),
+    name:
+      nameColumn && typeof row[nameColumn] === "string"
+        ? String(row[nameColumn])
+        : (String(row.email).split("@")[0] ?? String(row.email)),
     email: String(row.email),
-    role: "Warehouse Staff",
+    role: normalizeRole(roleColumn ? row[roleColumn] : undefined),
   };
 }
 

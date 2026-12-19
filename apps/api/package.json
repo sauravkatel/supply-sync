@@ -4,6 +4,7 @@
   "scripts": {
     "dev": "tsx src/main.ts",
     "start": "tsx src/main.ts",
+    "seed": "tsx src/seed.ts",
     "check-types": "tsc --noEmit"
   },
   "dependencies": {

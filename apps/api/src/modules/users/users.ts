@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { PaginatedResponse, Role, User } from "@repo/api-contract";
 import bcrypt from "bcryptjs";
-import { query } from "../../database.js";
+import { isDatabaseConfigured, query } from "../../database.js";
 import { readJsonBody, sendForbidden, sendJson } from "../auth/auth.js";
 
 const roles: readonly Role[] = ["Admin", "Manager", "Warehouse Staff"];
@@ -51,7 +51,7 @@ function userFromRow(row: Record<string, unknown>, columns: UserColumns): User {
 }
 
 async function getUserColumns(): Promise<UserColumns> {
-  if (!process.env.POSTGRES_URL) {
+  if (!isDatabaseConfigured()) {
     throw new UserStoreError(
       "User service is temporarily unavailable.",
       503,
@@ -167,10 +167,11 @@ export async function handleListUsers(
       ...(columns.role ? [columns.role] : []),
     ];
     const [countResult, usersResult] = await Promise.all([
-      query("select count(*)::int as total from public.users"),
+      query("select count(*)::int as total from public.users where is_active"),
       query(
         `select ${selected.join(", ")}
            from public.users
+          where is_active
           order by email
           limit $1 offset $2`,
         [pageSize, (page - 1) * pageSize],
@@ -222,7 +223,7 @@ export async function handleGetUser(
     const result = await query(
       `select ${selected.join(", ")}
          from public.users
-        where lower(id::text) = lower($1)
+        where lower(id::text) = lower($1) and is_active
         limit 1`,
       [userId],
     );

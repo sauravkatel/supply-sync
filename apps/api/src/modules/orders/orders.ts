@@ -9,7 +9,11 @@ import type {
   ReceiveOrderResponse,
   User,
 } from "@repo/api-contract";
-import { query, withTransaction } from "../../database.js";
+import {
+  isDatabaseConfigured,
+  query,
+  withTransaction,
+} from "../../database.js";
 import { readJsonBody, sendJson } from "../auth/auth.js";
 
 const uuidPattern =
@@ -72,7 +76,7 @@ const orderSelect = `select o.id, o.product_id, p.name as product_name,
                        join public.products p on p.id = o.product_id`;
 
 function ensureDatabaseConfigured(): void {
-  if (!process.env.POSTGRES_URL) {
+  if (!isDatabaseConfigured()) {
     throw new OrderStoreError(
       "Order service is temporarily unavailable.",
       503,

@@ -4,10 +4,18 @@ type QueryRow = Record<string, unknown>;
 
 let pool: Pool | undefined;
 
+function getConnectionString(): string | undefined {
+  return process.env.SUPABASE_DB_URL || process.env.POSTGRES_URL;
+}
+
+export function isDatabaseConfigured(): boolean {
+  return Boolean(getConnectionString());
+}
+
 function getPool(): Pool {
-  const connectionString = process.env.POSTGRES_URL;
+  const connectionString = getConnectionString();
   if (!connectionString) {
-    throw new Error("POSTGRES_URL is not configured.");
+    throw new Error("SUPABASE_DB_URL or POSTGRES_URL is not configured.");
   }
   pool ??= new Pool({ connectionString });
   return pool;

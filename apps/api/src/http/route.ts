@@ -1,4 +1,4 @@
-export type HttpMethod = "GET" | "POST" | "PATCH";
+export type HttpMethod = "GET" | "POST" | "PATCH" | "DELETE";
 
 export type Role = "Admin" | "Manager" | "Warehouse Staff";
 
