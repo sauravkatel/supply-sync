@@ -3,8 +3,8 @@
   "info": {
     "title": "SupplySync API",
     "version": "1.1.0",
-    "summary": "Inventory, stock movement, procurement, and AI-assisted inventory insights.",
-    "description": "OpenAPI contract for the SupplySync inventory automation MVP.\n\nAll routes are prefixed with `/api/v1`. Authenticated routes use a JWT bearer\ntoken. Timestamps are ISO 8601 date-time values. Monetary values use the\nbusiness's configured currency; the API does not assume a currency.\n\nIN and OUT movement quantities are positive whole numbers. ADJUSTMENT\nquantities are signed deltas: positive values add stock and negative values\nremove stock. Zero is not a valid movement quantity. Receiving an order\nadds the received quantity to product stock and updates\nthe order's cumulative `received_quantity`.\n",
+    "summary": "Inventory, stock movement, procurement, dashboard, user, and administration APIs.",
+    "description": "OpenAPI contract for the implemented SupplySync API.\n\nAll routes are prefixed with `/api/v1`. Authenticated routes use a JWT bearer\ntoken. Timestamps are ISO 8601 date-time values. Monetary values use the\nbusiness's configured currency; the API does not assume a currency.\n\nIN and OUT movement quantities are positive whole numbers. ADJUSTMENT\nquantities are signed deltas: positive values add stock and negative values\nremove stock. Zero is not a valid movement quantity. Receiving an order\nadds the received quantity to product stock and updates\nthe order's cumulative `received_quantity`.\n",
     "contact": {
       "name": "SupplySync API Team"
     },
@@ -21,7 +21,7 @@
   "tags": [
     {
       "name": "System",
-      "description": "Service health and availability."
+      "description": "API and database health."
     },
     {
       "name": "Authentication",
@@ -44,12 +44,12 @@
       "description": "Inventory overview and operational metrics."
     },
     {
-      "name": "AI",
-      "description": "Natural-language inventory questions and generated summaries."
+      "name": "Administration",
+      "description": "Database-backed user and inventory administration."
     },
     {
-      "name": "Administration",
-      "description": "Development/demo database administration."
+      "name": "Users",
+      "description": "User directory and account creation."
     }
   ],
   "security": [
@@ -60,12 +60,10 @@
   "paths": {
     "/health": {
       "get": {
-        "tags": [
-          "System"
-        ],
+        "tags": ["System"],
         "operationId": "getHealth",
-        "summary": "Check API health",
-        "description": "Public liveness check. Does not expose database or infrastructure details.",
+        "summary": "Check API and database health",
+        "description": "Public readiness check that verifies database connectivity without exposing infrastructure details.",
         "security": [],
         "responses": {
           "200": {
@@ -87,12 +85,10 @@
         }
       }
     },
-    "/auth/login": {
+    "/auth/signin": {
       "post": {
-        "tags": [
-          "Authentication"
-        ],
-        "operationId": "login",
+        "tags": ["Authentication"],
+        "operationId": "signin",
         "summary": "Sign in with email and password",
         "description": "Exchanges user credentials for a JWT access token.",
         "security": [],
@@ -105,7 +101,7 @@
                 "$ref": "#/components/schemas/LoginRequest"
               },
               "example": {
-                "email": "manager@supplysync.example",
+                "email": "manager@supply-sync.local",
                 "password": "demo-password"
               }
             }
@@ -125,7 +121,7 @@
                   "user": {
                     "id": "5c7b9a0d-8c57-4a2b-90f1-7f2d6a9e1201",
                     "name": "Maya Sharma",
-                    "email": "manager@supplysync.example",
+                    "email": "manager@supply-sync.local",
                     "role": "Manager"
                   }
                 }
@@ -138,20 +134,73 @@
           "422": {
             "$ref": "#/components/responses/ValidationError"
           },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequests"
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "tags": ["Authentication"],
+        "operationId": "login",
+        "summary": "Sign in with email and password",
+        "description": "Exchanges user credentials for a JWT access token.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "description": "Account credentials.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              },
+              "example": {
+                "email": "manager@supply-sync.local",
+                "password": "demo-password"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Credentials accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                },
+                "example": {
+                  "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.demo.signature",
+                  "token_type": "bearer",
+                  "user": {
+                    "id": "5c7b9a0d-8c57-4a2b-90f1-7f2d6a9e1201",
+                    "name": "Maya Sharma",
+                    "email": "manager@supply-sync.local",
+                    "role": "Manager"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         }
       }
     },
     "/auth/logout": {
       "post": {
-        "tags": [
-          "Authentication"
-        ],
+        "tags": ["Authentication"],
         "operationId": "logout",
         "summary": "Sign out current session",
-        "description": "Invalidates the current session/token when server-side token revocation is enabled.",
+        "description": "Revokes the bearer token for the lifetime of this API process.",
         "responses": {
           "204": {
             "description": "Session ended. No response body."
@@ -164,9 +213,7 @@
     },
     "/auth/me": {
       "get": {
-        "tags": [
-          "Authentication"
-        ],
+        "tags": ["Authentication"],
         "operationId": "getCurrentUser",
         "summary": "Get the authenticated user",
         "responses": {
@@ -180,7 +227,7 @@
                 "example": {
                   "id": "5c7b9a0d-8c57-4a2b-90f1-7f2d6a9e1201",
                   "name": "Maya Sharma",
-                  "email": "manager@supplysync.example",
+                  "email": "manager@supply-sync.local",
                   "role": "Manager"
                 }
               }
@@ -192,11 +239,145 @@
         }
       }
     },
+    "/users": {
+      "get": {
+        "tags": ["Users"],
+        "operationId": "listUsers",
+        "summary": "List users",
+        "description": "Returns a paginated user directory. Admins and managers only.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated user directory.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedUsers"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      },
+      "post": {
+        "tags": ["Users"],
+        "operationId": "createUser",
+        "summary": "Create a user",
+        "description": "Creates an account. Admins and managers may create users; managers cannot assign the Admin role.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateUserRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "User created. The password is never returned.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "description": "A user with this email address already exists.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/users/{user_id}": {
+      "get": {
+        "tags": ["Users"],
+        "operationId": "getUser",
+        "summary": "Get a user by ID",
+        "description": "Users may read their own profile. Admins and managers may read any profile.",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "User profile.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
     "/products": {
       "get": {
-        "tags": [
-          "Products"
-        ],
+        "tags": ["Products"],
         "operationId": "listProducts",
         "summary": "List and search products",
         "description": "Returns a paginated list of products. Use `search` to narrow the catalogue.",
@@ -260,20 +441,18 @@
           },
           "422": {
             "$ref": "#/components/responses/ValidationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         }
       },
       "post": {
-        "tags": [
-          "Products"
-        ],
+        "tags": ["Products"],
         "operationId": "createProduct",
         "summary": "Create a product",
         "description": "Admin and Manager only. New products start with zero stock; use a stock movement to record opening inventory.",
-        "x-required-roles": [
-          "Admin",
-          "Manager"
-        ],
+        "x-required-roles": ["Admin", "Manager"],
         "requestBody": {
           "required": true,
           "content": {
@@ -343,6 +522,9 @@
           },
           "422": {
             "$ref": "#/components/responses/ValidationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         }
       }
@@ -354,9 +536,7 @@
         }
       ],
       "get": {
-        "tags": [
-          "Products"
-        ],
+        "tags": ["Products"],
         "operationId": "getProduct",
         "summary": "Get product details",
         "responses": {
@@ -388,20 +568,18 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         }
       },
       "patch": {
-        "tags": [
-          "Products"
-        ],
+        "tags": ["Products"],
         "operationId": "updateProduct",
         "summary": "Update product details",
         "description": "Admin and Manager only. Only supplied fields are changed; stock must be changed through stock movements.",
-        "x-required-roles": [
-          "Admin",
-          "Manager"
-        ],
+        "x-required-roles": ["Admin", "Manager"],
         "requestBody": {
           "required": true,
           "content": {
@@ -469,15 +647,16 @@
           },
           "422": {
             "$ref": "#/components/responses/ValidationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         }
       }
     },
     "/stock-movements": {
       "get": {
-        "tags": [
-          "Inventory"
-        ],
+        "tags": ["Inventory"],
         "operationId": "listStockMovements",
         "summary": "List stock movement history",
         "description": "Filter the inventory ledger by product, date range, or movement type.",
@@ -563,16 +742,17 @@
           },
           "422": {
             "$ref": "#/components/responses/ValidationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         }
       },
       "post": {
-        "tags": [
-          "Inventory"
-        ],
+        "tags": ["Inventory"],
         "operationId": "createStockMovement",
         "summary": "Record a stock movement",
-        "description": "Admin, Manager, and Warehouse Staff may record movements. The server\nupdates product stock and writes an immutable ledger entry. When an OUT\nmovement brings stock to the configured minimum threshold, an automatic\npending reorder is created if no open order already exists for the product.\n",
+        "description": "All authenticated roles may record movements. The server updates product stock and writes a ledger entry. When an OUT movement brings stock to or below the configured minimum, an automatic pending reorder is created if no open order already exists for the product.",
         "requestBody": {
           "required": true,
           "content": {
@@ -686,15 +866,16 @@
           },
           "422": {
             "$ref": "#/components/responses/ValidationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         }
       }
     },
     "/orders": {
       "get": {
-        "tags": [
-          "Orders"
-        ],
+        "tags": ["Orders"],
         "operationId": "listOrders",
         "summary": "List reorder requests and purchase orders",
         "parameters": [
@@ -766,13 +947,14 @@
           },
           "422": {
             "$ref": "#/components/responses/ValidationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         }
       },
       "post": {
-        "tags": [
-          "Orders"
-        ],
+        "tags": ["Orders"],
         "operationId": "createOrder",
         "summary": "Create a manual reorder request",
         "description": "Creates a Pending order using the product's current supplier and unit\ncost. Admin, Manager, and Warehouse Staff may create a draft request;\napproval is a separate action for authorized roles.\n",
@@ -842,6 +1024,9 @@
           },
           "422": {
             "$ref": "#/components/responses/ValidationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         }
       }
@@ -853,9 +1038,7 @@
         }
       ],
       "get": {
-        "tags": [
-          "Orders"
-        ],
+        "tags": ["Orders"],
         "operationId": "getOrder",
         "summary": "Get order details",
         "responses": {
@@ -893,6 +1076,9 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         }
       }
@@ -904,16 +1090,11 @@
         }
       ],
       "post": {
-        "tags": [
-          "Orders"
-        ],
+        "tags": ["Orders"],
         "operationId": "approveOrder",
         "summary": "Approve a pending order",
         "description": "Admin and Manager only. Records the approving user and changes status from Pending to Approved.",
-        "x-required-roles": [
-          "Admin",
-          "Manager"
-        ],
+        "x-required-roles": ["Admin", "Manager"],
         "responses": {
           "200": {
             "description": "Order approved.",
@@ -971,8 +1152,8 @@
               }
             }
           },
-          "422": {
-            "$ref": "#/components/responses/ValidationError"
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         }
       }
@@ -984,16 +1165,11 @@
         }
       ],
       "post": {
-        "tags": [
-          "Orders"
-        ],
+        "tags": ["Orders"],
         "operationId": "rejectOrder",
         "summary": "Reject a pending order",
         "description": "Admin and Manager only. Stores the rejection note for audit/history.",
-        "x-required-roles": [
-          "Admin",
-          "Manager"
-        ],
+        "x-required-roles": ["Admin", "Manager"],
         "requestBody": {
           "required": false,
           "description": "Optional reason for rejecting the order.",
@@ -1066,6 +1242,9 @@
           },
           "422": {
             "$ref": "#/components/responses/ValidationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         }
       }
@@ -1077,16 +1256,11 @@
         }
       ],
       "post": {
-        "tags": [
-          "Orders"
-        ],
+        "tags": ["Orders"],
         "operationId": "markOrderOrdered",
         "summary": "Mark an approved order as placed with the supplier",
         "description": "Admin and Manager only. Sets status to Ordered and records ordered_at.",
-        "x-required-roles": [
-          "Admin",
-          "Manager"
-        ],
+        "x-required-roles": ["Admin", "Manager"],
         "responses": {
           "200": {
             "description": "Order marked as placed with supplier.",
@@ -1143,8 +1317,8 @@
               }
             }
           },
-          "422": {
-            "$ref": "#/components/responses/ValidationError"
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         }
       }
@@ -1156,9 +1330,7 @@
         }
       ],
       "post": {
-        "tags": [
-          "Orders"
-        ],
+        "tags": ["Orders"],
         "operationId": "receiveOrder",
         "summary": "Record goods received for an order",
         "description": "Adds this delivery's quantity to product stock and to the order's\ncumulative `received_quantity`. The order remains Partially Received\nuntil its ordered quantity has been received; it becomes Received when\nthe cumulative received quantity reaches the ordered quantity. A\ndelivery shortfall is recorded when the receiving workflow identifies\nthat fewer units were delivered than ordered.\n",
@@ -1239,6 +1411,9 @@
           },
           "422": {
             "$ref": "#/components/responses/ValidationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         }
       }
@@ -1250,9 +1425,7 @@
         }
       ],
       "post": {
-        "tags": [
-          "Orders"
-        ],
+        "tags": ["Orders"],
         "operationId": "cancelOrder",
         "summary": "Cancel an order",
         "description": "Requests cancellation of the order. The server validates whether the current status permits cancellation.",
@@ -1309,17 +1482,15 @@
               }
             }
           },
-          "422": {
-            "$ref": "#/components/responses/ValidationError"
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         }
       }
     },
     "/dashboard": {
       "get": {
-        "tags": [
-          "Dashboard"
-        ],
+        "tags": ["Dashboard"],
         "operationId": "getDashboard",
         "summary": "Get dashboard metrics",
         "description": "Returns current inventory KPIs, recent stock movements, and daily movement totals.",
@@ -1373,213 +1544,27 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
-          }
-        }
-      }
-    },
-    "/ai/chat": {
-      "post": {
-        "tags": [
-          "AI"
-        ],
-        "operationId": "chatWithInventoryAssistant",
-        "summary": "Ask the AI assistant an inventory question",
-        "description": "Answers natural-language questions using approved inventory query\nfunctions. The assistant must not execute arbitrary SQL or mutate\ninventory data. `supporting_data` contains the records or aggregates\nused to produce the answer.\n",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AIChatRequest"
-              },
-              "example": {
-                "message": "Which products are below minimum stock, and how many units should we reorder?"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "AI answer with structured supporting inventory data.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AIChatResponse"
-                },
-                "example": {
-                  "answer": "4 products are below their minimum stock levels. A4 Paper Ream\nis 6 reams below minimum, so 86 reams are needed to reach its\ntarget stock of 100.\n",
-                  "supporting_data": {
-                    "query_type": "low_stock_recommendation",
-                    "low_stock_products": [
-                      {
-                        "product_id": "9c4db0a1-3e25-4a3a-9a42-1a4d8d0f1101",
-                        "product_name": "A4 Paper Ream",
-                        "current_stock": 14,
-                        "minimum_stock": 20,
-                        "target_stock": 100,
-                        "recommended_reorder_quantity": 86
-                      },
-                      {
-                        "product_id": "a2e6c1b8-4e87-4d6b-b0e1-2a4d9f002102",
-                        "product_name": "Thermal Label Roll",
-                        "current_stock": 8,
-                        "minimum_stock": 10,
-                        "target_stock": 50,
-                        "recommended_reorder_quantity": 42
-                      }
-                    ]
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "422": {
-            "$ref": "#/components/responses/ValidationError"
           },
           "503": {
-            "description": "AI service is temporarily unavailable.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                },
-                "example": {
-                  "code": "ai_service_unavailable",
-                  "message": "The inventory assistant is temporarily unavailable. Please try again."
-                }
-              }
-            }
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         }
       }
     },
-    "/ai/summary": {
+    "/admin/overview": {
       "get": {
-        "tags": [
-          "AI"
-        ],
-        "operationId": "getAISummary",
-        "summary": "Generate an inventory business summary",
-        "description": "Returns a natural-language summary together with the inventory records that support it.",
+        "tags": ["Administration"],
+        "operationId": "getAdminOverview",
+        "summary": "Get live administration metrics",
+        "description": "Admin-only metrics calculated from persisted users, products, stock movements, orders, and delivery shortfalls.",
+        "x-required-roles": ["Admin"],
         "responses": {
           "200": {
-            "description": "Generated business summary and supporting records.",
+            "description": "Current database-backed administration metrics.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AISummary"
-                },
-                "example": {
-                  "summary": "Inventory is generally stable, but 4 products are below their\nminimum stock thresholds. There are 3 orders awaiting approval\nand 2 recent delivery shortfalls that need supplier follow-up.\nA4 Paper Ream is the highest-moving product in the latest period.\n",
-                  "low_stock_products": [
-                    {
-                      "id": "9c4db0a1-3e25-4a3a-9a42-1a4d8d0f1101",
-                      "name": "A4 Paper Ream",
-                      "sku": "PAP-A4-500",
-                      "unit": "ream",
-                      "minimum_stock": 20,
-                      "target_stock": 100,
-                      "supplier_name": "Himalayan Office Supplies",
-                      "unit_cost": 425.0,
-                      "current_stock": 14,
-                      "created_at": "2026-11-12T08:30:00Z",
-                      "updated_at": "2026-12-19T08:15:00Z"
-                    }
-                  ],
-                  "pending_orders": [
-                    {
-                      "id": "d5b9f4e2-7ca3-4e60-9f21-5d7a8b330401",
-                      "product_id": "9c4db0a1-3e25-4a3a-9a42-1a4d8d0f1101",
-                      "product_name": "A4 Paper Ream",
-                      "product_sku": "PAP-A4-500",
-                      "quantity": 86,
-                      "received_quantity": 0,
-                      "unit_cost": 425.0,
-                      "supplier_name": "Himalayan Office Supplies",
-                      "status": "Pending",
-                      "is_automatic": true,
-                      "created_by": "5c7b9a0d-8c57-4a2b-90f1-7f2d6a9e1201",
-                      "approved_by": null,
-                      "rejection_note": null,
-                      "created_at": "2026-12-19T08:15:00Z",
-                      "updated_at": "2026-12-19T08:15:00Z",
-                      "ordered_at": null,
-                      "received_at": null
-                    }
-                  ],
-                  "recent_shortfalls": [
-                    {
-                      "id": "f7d1b6a4-9ec5-4072-b254-7f9c0d550601",
-                      "order_id": "d5b9f4e2-7ca3-4e60-9f21-5d7a8b330401",
-                      "product_id": "9c4db0a1-3e25-4a3a-9a42-1a4d8d0f1101",
-                      "product_name": "A4 Paper Ream",
-                      "ordered_quantity": 86,
-                      "received_quantity": 80,
-                      "shortfall_quantity": 6,
-                      "recorded_at": "2026-12-19T10:00:00Z"
-                    }
-                  ],
-                  "top_moving_products": [
-                    {
-                      "product_id": "9c4db0a1-3e25-4a3a-9a42-1a4d8d0f1101",
-                      "product_name": "A4 Paper Ream",
-                      "movement_quantity": 145
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "503": {
-            "description": "AI summary generation is temporarily unavailable.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                },
-                "example": {
-                  "code": "ai_service_unavailable",
-                  "message": "The business summary could not be generated. Please try again."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/admin/reset": {
-      "post": {
-        "tags": [
-          "Administration"
-        ],
-        "operationId": "resetDemoDatabase",
-        "summary": "Reset and seed the demo database",
-        "description": "Admin only. Destructive development/demo utility: clears existing demo\nrecords and recreates the seed data. Do not expose this operation in a\nproduction deployment.\n",
-        "x-required-roles": [
-          "Admin"
-        ],
-        "responses": {
-          "200": {
-            "description": "Demo database reset and seed completed.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AdminResetResult"
-                },
-                "example": {
-                  "reset": true,
-                  "seeded_products": 12,
-                  "seeded_users": 3,
-                  "seeded_movements": 25
+                  "$ref": "#/components/schemas/AdminOverview"
                 }
               }
             }
@@ -1595,6 +1580,179 @@
           }
         }
       }
+    },
+    "/admin/users": {
+      "get": {
+        "tags": ["Administration"],
+        "operationId": "listAdminUsers",
+        "summary": "List persisted user accounts",
+        "description": "Admin-only paginated user directory with optional search, role, and active-state filters.",
+        "x-required-roles": ["Admin"],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/Role"
+            }
+          },
+          {
+            "name": "active",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated persisted user accounts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedAdminUsers"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/admin/users/{user_id}": {
+      "patch": {
+        "tags": ["Administration"],
+        "operationId": "updateAdminUser",
+        "summary": "Update or deactivate a user account",
+        "description": "Admin-only update of persisted account fields. The final active Admin cannot be demoted or deactivated. Deactivated users cannot authenticate.",
+        "x-required-roles": ["Admin"],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAdminUserRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated persisted user account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUser"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "The email conflicts with another account, or the update would remove the last active Admin or change the current Admin's own access.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/admin/reset": {
+      "post": {
+        "tags": ["Administration"],
+        "operationId": "resetDemoDatabase",
+        "summary": "Reset and seed the demo database",
+        "description": "Admin only. Destructive development/demo utility: clears existing demo\nrecords and recreates the seed data. Do not expose this operation in a\nproduction deployment.\n",
+        "x-required-roles": ["Admin"],
+        "responses": {
+          "200": {
+            "description": "Demo database reset and seed completed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminResetResult"
+                },
+                "example": {
+                  "reset": true,
+                  "seeded_products": 12,
+                  "seeded_users": 3,
+                  "seeded_movements": 733
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "The caller is not an Admin or demo reset is disabled in production.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1603,7 +1761,7 @@
         "type": "http",
         "scheme": "bearer",
         "bearerFormat": "JWT",
-        "description": "JWT access token returned by `/auth/login`."
+        "description": "JWT access token returned by `/auth/signin` or `/auth/login`."
       }
     },
     "parameters": {
@@ -1665,20 +1823,6 @@
       }
     },
     "responses": {
-      "BadRequest": {
-        "description": "Request could not be processed due to malformed or unsupported input.",
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/ApiError"
-            },
-            "example": {
-              "code": "bad_request",
-              "message": "The request could not be processed."
-            }
-          }
-        }
-      },
       "Unauthorized": {
         "description": "Missing, expired, or invalid authentication token or credentials.",
         "content": {
@@ -1704,11 +1848,7 @@
               "code": "forbidden",
               "message": "Your role does not have permission to perform this operation.",
               "details": {
-                "required_roles": [
-                  "Admin",
-                  "Manager"
-                ],
-                "current_role": "Warehouse Staff"
+                "required_roles": ["Admin", "Manager"]
               }
             }
           }
@@ -1740,31 +1880,9 @@
               "message": "One or more fields are invalid.",
               "details": {
                 "fields": {
-                  "quantity": "Quantity must be greater than zero."
+                  "quantity": "Quantity must be a nonzero integer; IN and OUT quantities must be positive."
                 }
               }
-            }
-          }
-        }
-      },
-      "TooManyRequests": {
-        "description": "Rate limit exceeded.",
-        "headers": {
-          "Retry-After": {
-            "description": "Number of seconds to wait before retrying.",
-            "schema": {
-              "type": "integer"
-            }
-          }
-        },
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/ApiError"
-            },
-            "example": {
-              "code": "rate_limit_exceeded",
-              "message": "Too many login attempts. Try again later."
             }
           }
         }
@@ -1787,19 +1905,12 @@
     "schemas": {
       "ApiError": {
         "type": "object",
-        "required": [
-          "code",
-          "message"
-        ],
+        "required": ["code", "message"],
         "properties": {
           "code": {
             "type": "string",
             "description": "Stable machine-readable error identifier.",
-            "examples": [
-              "validation_error",
-              "unauthorized",
-              "not_found"
-            ]
+            "examples": ["validation_error", "unauthorized", "not_found"]
           },
           "message": {
             "type": "string",
@@ -1815,19 +1926,11 @@
       },
       "Role": {
         "type": "string",
-        "enum": [
-          "Admin",
-          "Manager",
-          "Warehouse Staff"
-        ]
+        "enum": ["Admin", "Manager", "Warehouse Staff"]
       },
       "MovementType": {
         "type": "string",
-        "enum": [
-          "IN",
-          "OUT",
-          "ADJUSTMENT"
-        ],
+        "enum": ["IN", "OUT", "ADJUSTMENT"],
         "description": "IN adds stock, OUT removes stock, and ADJUSTMENT records a stock correction."
       },
       "OrderStatus": {
@@ -1844,9 +1947,7 @@
       },
       "Health": {
         "type": "object",
-        "required": [
-          "status"
-        ],
+        "required": ["status"],
         "properties": {
           "status": {
             "type": "string",
@@ -1856,12 +1957,7 @@
       },
       "User": {
         "type": "object",
-        "required": [
-          "id",
-          "name",
-          "email",
-          "role"
-        ],
+        "required": ["id", "name", "email", "role"],
         "properties": {
           "id": {
             "type": "string",
@@ -1881,12 +1977,216 @@
         },
         "additionalProperties": false
       },
-      "LoginRequest": {
+      "CreateUserRequest": {
+        "type": "object",
+        "required": ["name", "email", "password", "role"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "writeOnly": true,
+            "minLength": 1
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          }
+        },
+        "additionalProperties": false
+      },
+      "PaginatedUsers": {
+        "type": "object",
+        "required": ["items", "total", "page", "page_size"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/User"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "additionalProperties": false
+      },
+      "AdminUser": {
+        "type": "object",
+        "required": ["id", "name", "email", "role", "is_active", "created_at"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "PaginatedAdminUsers": {
+        "type": "object",
+        "required": ["items", "total", "page", "page_size"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminUser"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "additionalProperties": false
+      },
+      "UpdateAdminUserRequest": {
+        "type": "object",
+        "minProperties": 1,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 150
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "writeOnly": true,
+            "minLength": 12
+          },
+          "is_active": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "AdminOverview": {
         "type": "object",
         "required": [
-          "email",
-          "password"
+          "total_users",
+          "active_users",
+          "users_by_role",
+          "total_products",
+          "low_stock_products",
+          "stock_movement_count",
+          "total_orders",
+          "pending_orders",
+          "delivery_shortfalls",
+          "total_inventory_value"
         ],
+        "properties": {
+          "total_users": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "active_users": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "users_by_role": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["role", "count", "active_count"],
+              "properties": {
+                "role": {
+                  "$ref": "#/components/schemas/Role"
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "active_count": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "total_products": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "low_stock_products": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "stock_movement_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "total_orders": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "pending_orders": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "delivery_shortfalls": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "total_inventory_value": {
+            "type": "number"
+          }
+        },
+        "additionalProperties": false
+      },
+      "LoginRequest": {
+        "type": "object",
+        "required": ["email", "password"],
         "properties": {
           "email": {
             "type": "string",
@@ -1903,11 +2203,7 @@
       },
       "LoginResponse": {
         "type": "object",
-        "required": [
-          "access_token",
-          "token_type",
-          "user"
-        ],
+        "required": ["access_token", "token_type", "user"],
         "properties": {
           "access_token": {
             "type": "string",
@@ -1956,13 +2252,7 @@
           "unit": {
             "type": "string",
             "minLength": 1,
-            "examples": [
-              "pcs",
-              "box",
-              "kg",
-              "ream",
-              "roll"
-            ]
+            "examples": ["pcs", "box", "kg", "ream", "roll"]
           },
           "minimum_stock": {
             "type": "integer",
@@ -2023,13 +2313,7 @@
           "unit": {
             "type": "string",
             "minLength": 1,
-            "examples": [
-              "pcs",
-              "box",
-              "kg",
-              "ream",
-              "roll"
-            ]
+            "examples": ["pcs", "box", "kg", "ream", "roll"]
           },
           "minimum_stock": {
             "type": "integer",
@@ -2136,10 +2420,7 @@
             "type": "string"
           },
           "note": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "timestamp": {
             "type": "string",
@@ -2151,15 +2432,10 @@
             "if": {
               "properties": {
                 "movement_type": {
-                  "enum": [
-                    "IN",
-                    "OUT"
-                  ]
+                  "enum": ["IN", "OUT"]
                 }
               },
-              "required": [
-                "movement_type"
-              ]
+              "required": ["movement_type"]
             },
             "then": {
               "properties": {
@@ -2174,11 +2450,7 @@
       },
       "StockMovementCreate": {
         "type": "object",
-        "required": [
-          "product_id",
-          "quantity",
-          "movement_type"
-        ],
+        "required": ["product_id", "quantity", "movement_type"],
         "properties": {
           "product_id": {
             "type": "string",
@@ -2204,15 +2476,10 @@
             "if": {
               "properties": {
                 "movement_type": {
-                  "enum": [
-                    "IN",
-                    "OUT"
-                  ]
+                  "enum": ["IN", "OUT"]
                 }
               },
-              "required": [
-                "movement_type"
-              ]
+              "required": ["movement_type"]
             },
             "then": {
               "properties": {
@@ -2227,11 +2494,7 @@
       },
       "StockMovementResult": {
         "type": "object",
-        "required": [
-          "movement",
-          "product",
-          "automatic_order"
-        ],
+        "required": ["movement", "product", "automatic_order"],
         "properties": {
           "movement": {
             "$ref": "#/components/schemas/StockMovement"
@@ -2315,17 +2578,11 @@
             "format": "uuid"
           },
           "approved_by": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "format": "uuid"
           },
           "rejection_note": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "created_at": {
             "type": "string",
@@ -2336,17 +2593,11 @@
             "format": "date-time"
           },
           "ordered_at": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "format": "date-time"
           },
           "received_at": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "format": "date-time"
           }
         },
@@ -2354,10 +2605,7 @@
       },
       "OrderCreate": {
         "type": "object",
-        "required": [
-          "product_id",
-          "quantity"
-        ],
+        "required": ["product_id", "quantity"],
         "properties": {
           "product_id": {
             "type": "string",
@@ -2383,9 +2631,7 @@
       },
       "OrderReceive": {
         "type": "object",
-        "required": [
-          "received_quantity"
-        ],
+        "required": ["received_quantity"],
         "properties": {
           "received_quantity": {
             "type": "integer",
@@ -2420,71 +2666,16 @@
             "minimum": 0
           },
           "delivery_shortfall_id": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "format": "uuid",
             "description": "ID of the recorded delivery shortfall, or null when no shortfall was recorded."
           }
         },
         "additionalProperties": false
       },
-      "Shortfall": {
-        "type": "object",
-        "required": [
-          "id",
-          "order_id",
-          "product_id",
-          "product_name",
-          "ordered_quantity",
-          "received_quantity",
-          "shortfall_quantity",
-          "recorded_at"
-        ],
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "order_id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "product_id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "product_name": {
-            "type": "string"
-          },
-          "ordered_quantity": {
-            "type": "integer",
-            "minimum": 1
-          },
-          "received_quantity": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "shortfall_quantity": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "recorded_at": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "additionalProperties": false
-      },
       "PaginatedProducts": {
         "type": "object",
-        "required": [
-          "items",
-          "total",
-          "page",
-          "page_size"
-        ],
+        "required": ["items", "total", "page", "page_size"],
         "properties": {
           "items": {
             "type": "array",
@@ -2502,19 +2693,15 @@
           },
           "page_size": {
             "type": "integer",
-            "minimum": 1
+            "minimum": 1,
+            "maximum": 100
           }
         },
         "additionalProperties": false
       },
       "PaginatedMovements": {
         "type": "object",
-        "required": [
-          "items",
-          "total",
-          "page",
-          "page_size"
-        ],
+        "required": ["items", "total", "page", "page_size"],
         "properties": {
           "items": {
             "type": "array",
@@ -2532,19 +2719,15 @@
           },
           "page_size": {
             "type": "integer",
-            "minimum": 1
+            "minimum": 1,
+            "maximum": 100
           }
         },
         "additionalProperties": false
       },
       "PaginatedOrders": {
         "type": "object",
-        "required": [
-          "items",
-          "total",
-          "page",
-          "page_size"
-        ],
+        "required": ["items", "total", "page", "page_size"],
         "properties": {
           "items": {
             "type": "array",
@@ -2562,18 +2745,15 @@
           },
           "page_size": {
             "type": "integer",
-            "minimum": 1
+            "minimum": 1,
+            "maximum": 100
           }
         },
         "additionalProperties": false
       },
       "MovementChartPoint": {
         "type": "object",
-        "required": [
-          "date",
-          "in_quantity",
-          "out_quantity"
-        ],
+        "required": ["date", "in_quantity", "out_quantity"],
         "properties": {
           "date": {
             "type": "string",
@@ -2628,101 +2808,6 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/MovementChartPoint"
-            }
-          }
-        },
-        "additionalProperties": false
-      },
-      "AIChatRequest": {
-        "type": "object",
-        "required": [
-          "message"
-        ],
-        "properties": {
-          "message": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 2000
-          }
-        },
-        "additionalProperties": false
-      },
-      "AIChatResponse": {
-        "type": "object",
-        "required": [
-          "answer",
-          "supporting_data"
-        ],
-        "properties": {
-          "answer": {
-            "type": "string"
-          },
-          "supporting_data": {
-            "type": "object",
-            "description": "Structured records or aggregate values used to ground the answer.",
-            "additionalProperties": true
-          }
-        },
-        "additionalProperties": false
-      },
-      "TopMovingProduct": {
-        "type": "object",
-        "required": [
-          "product_id",
-          "product_name",
-          "movement_quantity"
-        ],
-        "properties": {
-          "product_id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "product_name": {
-            "type": "string"
-          },
-          "movement_quantity": {
-            "type": "integer",
-            "minimum": 0,
-            "description": "Total quantity moved during the summary's calculation window."
-          }
-        },
-        "additionalProperties": false
-      },
-      "AISummary": {
-        "type": "object",
-        "required": [
-          "summary",
-          "low_stock_products",
-          "pending_orders",
-          "recent_shortfalls",
-          "top_moving_products"
-        ],
-        "properties": {
-          "summary": {
-            "type": "string"
-          },
-          "low_stock_products": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Product"
-            }
-          },
-          "pending_orders": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Order"
-            }
-          },
-          "recent_shortfalls": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Shortfall"
-            }
-          },
-          "top_moving_products": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TopMovingProduct"
             }
           }
         },

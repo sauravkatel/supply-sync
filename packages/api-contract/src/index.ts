@@ -16,6 +16,10 @@ export interface ApiError {
   details?: Record<string, unknown>;
 }
 
+export interface Health {
+  status: "ok";
+}
+
 export interface PaginatedResponse<T> {
   items: T[];
   total: number;
@@ -27,6 +31,15 @@ export interface User {
   id: string;
   name: string;
   email: string;
+  role: Role;
+}
+
+export type PaginatedUsers = PaginatedResponse<User>;
+
+export interface CreateUserRequest {
+  name: string;
+  email: string;
+  password: string;
   role: Role;
 }
 
@@ -101,6 +114,12 @@ export interface Order {
   received_at: string | null;
 }
 
+export interface StockMovementResult {
+  movement: StockMovement;
+  product: Product;
+  automatic_order: Order | null;
+}
+
 export interface CreateOrderRequest {
   product_id: string;
   quantity: number;
@@ -129,7 +148,11 @@ export interface DashboardMetrics {
   delivery_shortfall_count: number;
   total_inventory_value: number;
   recent_movements: StockMovement[];
-  movement_chart: Array<{ date: string; in_quantity: number; out_quantity: number }>;
+  movement_chart: Array<{
+    date: string;
+    in_quantity: number;
+    out_quantity: number;
+  }>;
 }
 
 export interface Shortfall {
@@ -169,4 +192,26 @@ export interface ResetDatabaseResponse {
   seeded_products: number;
   seeded_users: number;
   seeded_movements: number;
+}
+
+export interface AdminUser extends User {
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface AdminOverview {
+  total_users: number;
+  active_users: number;
+  users_by_role: Array<{
+    role: Role;
+    count: number;
+    active_count: number;
+  }>;
+  total_products: number;
+  low_stock_products: number;
+  stock_movement_count: number;
+  total_orders: number;
+  pending_orders: number;
+  delivery_shortfalls: number;
+  total_inventory_value: number;
 }

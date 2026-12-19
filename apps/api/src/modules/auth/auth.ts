@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { LoginRequest, LoginResponse, User } from "@repo/api-contract";
 import bcrypt from "bcryptjs";
-import pg from "pg";
+import { isDatabaseConfigured, query } from "../../database.js";
 
 interface TokenPayload {
   sub: string;
@@ -10,12 +10,6 @@ interface TokenPayload {
 }
 
 const revokedTokens = new Set<string>();
-const pool = new pg.Pool({
-  connectionString: process.env.POSTGRES_URL,
-  ssl: process.env.POSTGRES_URL?.includes("supabase")
-    ? { rejectUnauthorized: false }
-    : undefined,
-});
 
 interface DatabaseUser {
   id: string;
@@ -39,21 +33,19 @@ function normalizeRole(value: unknown): User["role"] {
 }
 
 async function findUserByEmail(email: string): Promise<DatabaseUser | null> {
-  if (!process.env.POSTGRES_URL) {
-    throw new Error("POSTGRES_URL is not configured.");
+  if (!isDatabaseConfigured()) {
+    throw new Error("Database connection is not configured.");
   }
 
-  const authResult = await pool
-    .query(
-      `select id, email, encrypted_password,
+  const authResult = await query(
+    `select id, email, encrypted_password,
               coalesce(raw_user_meta_data, '{}'::jsonb) as raw_user_meta_data,
               coalesce(raw_app_meta_data, '{}'::jsonb) as raw_app_meta_data
          from auth.users
         where lower(email) = lower($1)
         limit 1`,
-      [email],
-    )
-    .catch(() => ({ rows: [] }));
+    [email],
+  ).catch(() => ({ rows: [] }));
   const authUser = authResult.rows[0] as
     | {
         id: string;
@@ -75,14 +67,14 @@ async function findUserByEmail(email: string): Promise<DatabaseUser | null> {
           ? metadata.name
           : typeof metadata.full_name === "string"
             ? metadata.full_name
-            : authUser.email.split("@")[0] ?? authUser.email,
+            : (authUser.email.split("@")[0] ?? authUser.email),
       email: authUser.email,
       role: normalizeRole(metadata.role),
       passwordHash: authUser.encrypted_password,
     };
   }
 
-  const columnsResult = await pool.query(
+  const columnsResult = await query(
     `select column_name
        from information_schema.columns
       where table_schema = 'public'
@@ -102,15 +94,17 @@ async function findUserByEmail(email: string): Promise<DatabaseUser | null> {
     columns.has(column),
   );
   const roleColumn = columns.has("role") ? "role" : null;
+  const activeColumn = columns.has("is_active") ? "is_active" : null;
   const selectColumns = [
     "id",
     "email",
     ...(nameColumn ? [nameColumn] : []),
     ...(roleColumn ? [roleColumn] : []),
+    ...(activeColumn ? [activeColumn] : []),
     ...(passwordColumn ? [passwordColumn] : []),
   ];
 
-  const userResult = await pool.query(
+  const userResult = await query(
     `select ${selectColumns.join(", ")}
        from public.users
       where lower(email) = lower($1)
@@ -121,13 +115,16 @@ async function findUserByEmail(email: string): Promise<DatabaseUser | null> {
   if (!row) {
     return null;
   }
+  if (activeColumn && row[activeColumn] === false) {
+    return null;
+  }
 
   return {
     id: String(row.id),
     name:
       nameColumn && typeof row[nameColumn] === "string"
         ? String(row[nameColumn])
-        : String(row.email).split("@")[0] ?? String(row.email),
+        : (String(row.email).split("@")[0] ?? String(row.email)),
     email: String(row.email),
     role: normalizeRole(roleColumn ? row.role : undefined),
     passwordHash: passwordColumn ? String(row[passwordColumn] ?? "") : null,
@@ -135,21 +132,19 @@ async function findUserByEmail(email: string): Promise<DatabaseUser | null> {
 }
 
 async function findUserById(id: string): Promise<DatabaseUser | null> {
-  if (!process.env.POSTGRES_URL) {
-    throw new Error("POSTGRES_URL is not configured.");
+  if (!isDatabaseConfigured()) {
+    throw new Error("Database connection is not configured.");
   }
 
-  const authResult = await pool
-    .query(
-      `select id, email,
+  const authResult = await query(
+    `select id, email,
               coalesce(raw_user_meta_data, '{}'::jsonb) as raw_user_meta_data,
               coalesce(raw_app_meta_data, '{}'::jsonb) as raw_app_meta_data
          from auth.users
         where id::text = $1
         limit 1`,
-      [id],
-    )
-    .catch(() => ({ rows: [] }));
+    [id],
+  ).catch(() => ({ rows: [] }));
   const authUser = authResult.rows[0] as
     | {
         id: string;
@@ -170,28 +165,58 @@ async function findUserById(id: string): Promise<DatabaseUser | null> {
           ? metadata.name
           : typeof metadata.full_name === "string"
             ? metadata.full_name
-            : authUser.email.split("@")[0] ?? authUser.email,
+            : (authUser.email.split("@")[0] ?? authUser.email),
       email: authUser.email,
       role: normalizeRole(metadata.role),
     };
   }
 
-  const userResult = await pool.query(
-    `select id, email
+  const columnsResult = await query(
+    `select column_name
+       from information_schema.columns
+      where table_schema = 'public'
+        and table_name = 'users'`,
+  );
+  const columns = new Set(
+    columnsResult.rows.map((row) => String(row.column_name).toLowerCase()),
+  );
+  if (!columns.has("id") || !columns.has("email")) {
+    return null;
+  }
+  const nameColumn = ["name", "full_name", "display_name"].find((column) =>
+    columns.has(column),
+  );
+  const roleColumn = columns.has("role") ? "role" : null;
+  const activeColumn = columns.has("is_active") ? "is_active" : null;
+  const selectColumns = [
+    "id",
+    "email",
+    ...(nameColumn ? [nameColumn] : []),
+    ...(roleColumn ? [roleColumn] : []),
+    ...(activeColumn ? [activeColumn] : []),
+  ];
+  const userResult = await query(
+    `select ${selectColumns.join(", ")}
        from public.users
       where id::text = $1
       limit 1`,
     [id],
-  ).catch(() => ({ rows: [] }));
+  );
   const row = userResult.rows[0] as Record<string, unknown> | undefined;
   if (!row) {
     return null;
   }
+  if (activeColumn && row[activeColumn] === false) {
+    return null;
+  }
   return {
     id: String(row.id),
-    name: String(row.email).split("@")[0] ?? String(row.email),
+    name:
+      nameColumn && typeof row[nameColumn] === "string"
+        ? String(row[nameColumn])
+        : (String(row.email).split("@")[0] ?? String(row.email)),
     email: String(row.email),
-    role: "Warehouse Staff",
+    role: normalizeRole(roleColumn ? row[roleColumn] : undefined),
   };
 }
 
@@ -377,7 +402,10 @@ export async function handleLogin(
   ) {
     fields.email = "A valid email address is required.";
   }
-  if (typeof credentials.password !== "string" || credentials.password.length < 1) {
+  if (
+    typeof credentials.password !== "string" ||
+    credentials.password.length < 1
+  ) {
     fields.password = "Password is required.";
   }
   if (Object.keys(fields).length > 0) {
