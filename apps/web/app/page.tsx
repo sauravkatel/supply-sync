@@ -85,10 +85,11 @@ function Feature({ cls, heading, body, children }: { cls: string; heading: strin
   );
 }
 
-export default function Home() {
+export default async function Home({ searchParams }: { searchParams: Promise<{ theme?: string }> }) {
+  const charcoal = (await searchParams).theme === "charcoal";
   let w = 0;
   return (
-    <div className={`sp ${flex.variable} ${code.variable}`}>
+    <div className={`sp ${flex.variable} ${code.variable}`} data-theme={charcoal ? "charcoal" : undefined}>
       <script dangerouslySetInnerHTML={{ __html: 'document.documentElement.classList.add("sp-js")' }} />
       <Effects />
       <Nav />
@@ -244,6 +245,13 @@ export default function Home() {
                   <li><a href="#try-it">Try it</a></li>
                   <li><a href="#faq">FAQ</a></li>
                 </ul>
+              </div>
+              <div>
+                <h4>Theme</h4>
+                <div className="sp-theme">
+                  <a href="/" aria-current={!charcoal}>Ember</a>
+                  <a href="/?theme=charcoal" aria-current={charcoal}>Charcoal</a>
+                </div>
               </div>
               <div>
                 <h4>Project</h4>
