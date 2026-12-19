@@ -1,7 +1,7 @@
 "use client";
 
 import type { BusinessSummary, StockMovement } from "@repo/api-contract";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight } from "@phosphor-icons/react";
 import { useState, type ReactNode } from "react";
 import { Badge } from "@/components/ds/badge";
 import { Button } from "@/components/ds/button";

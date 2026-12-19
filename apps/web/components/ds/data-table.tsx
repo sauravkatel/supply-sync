@@ -42,17 +42,17 @@ export function DataTable<T>({
   return (
     <>
       {searchBy ? (
-        <div className="px-6 pb-3">
-          <Input className="max-w-xs border-0 bg-muted shadow-none dark:bg-muted focus-visible:border-transparent focus-visible:ring-0 focus-visible:bg-accent dark:focus-visible:bg-accent" type="search" placeholder="Search" aria-label="Search" value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="px-6 pb-4">
+          <Input className="h-10 w-full border-0 bg-muted shadow-none dark:bg-muted focus-visible:border-transparent focus-visible:ring-0 focus-visible:bg-accent dark:focus-visible:bg-accent" type="search" placeholder="Search" aria-label="Search" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
       ) : null}
       <Table>
         <TableHeader>
           <TableRow className="border-border/50 hover:bg-transparent">
             {columns.map((c) => (
-              <TableHead key={c.key} className={cn("px-4 first:pl-6 last:pr-6 h-9 text-sm font-normal text-muted-foreground", num(c))} aria-sort={sort?.key === c.key ? (sort.dir === 1 ? "ascending" : "descending") : undefined}>
+              <TableHead key={c.key} className={cn("px-4 first:pl-6 last:pr-6 h-10 text-xs font-medium uppercase tracking-wide text-muted-foreground", num(c))} aria-sort={sort?.key === c.key ? (sort.dir === 1 ? "ascending" : "descending") : undefined}>
                 {c.sort ? (
-                  <Button type="button" variant="ghost" size="sm" className="-ml-3 h-8 px-3 font-normal text-muted-foreground hover:text-foreground" onClick={() => toggle(c.key)}>
+                  <Button type="button" variant="ghost" size="sm" className={cn("h-8 px-3 text-xs font-medium uppercase tracking-wide text-muted-foreground hover:text-foreground", c.numeric ? "-mr-3" : "-ml-3")} onClick={() => toggle(c.key)}>
                     {c.header}
                     {sort?.key === c.key ? (sort.dir === 1 ? " ↑" : " ↓") : ""}
                   </Button>
@@ -75,9 +75,9 @@ export function DataTable<T>({
                 </TableRow>
               ))
             : shown.map((r) => (
-                <TableRow key={rowKey(r)} className="border-border/50">
+                <TableRow key={rowKey(r)} className="border-border/40 hover:bg-muted/40">
                   {columns.map((c) => (
-                    <TableCell key={c.key} className={cn("px-4 py-3 first:pl-6 last:pr-6", num(c))}>
+                    <TableCell key={c.key} className={cn("px-4 py-4 text-sm first:pl-6 last:pr-6", num(c))}>
                       {c.render(r)}
                     </TableCell>
                   ))}

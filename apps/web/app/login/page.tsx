@@ -27,30 +27,32 @@ export default function Login() {
   };
 
   return (
-    <div className="grid min-h-screen place-items-center bg-background p-5">
-      <div className="flex w-full max-w-sm flex-col items-center gap-8">
-        <div className="flex flex-col items-center gap-5">
-          <Logo size={44} />
-          <h1 className="text-lg font-medium">Sign in to SupplySync</h1>
+    <div className="grid min-h-screen place-items-center bg-background p-6">
+      <div className="flex w-full max-w-[22rem] flex-col items-center gap-9">
+        <div className="flex flex-col items-center gap-6">
+          <Logo size={52} />
+          <h1 className="text-xl font-semibold tracking-tight">Sign in to SupplySync</h1>
         </div>
-        <form onSubmit={submit} className="flex w-full flex-col gap-5">
-          <Input id="email" label="Email address" type="email" placeholder="you@company.com" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-          <Input id="pw" label="Password" type="password" placeholder="Password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+        <form onSubmit={submit} className="flex w-full flex-col gap-6">
+          <div className="flex flex-col gap-4">
+            <Input id="email" label="Email address" type="email" placeholder="you@company.com" autoComplete="email" className="h-11 text-base" value={email} onChange={(e) => setEmail(e.target.value)} required />
+            <Input id="pw" label="Password" type="password" placeholder="Password" autoComplete="current-password" className="h-11 text-base" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          </div>
           {error ? <Notice bad>{error}</Notice> : null}
-          <Button type="submit" className="h-10 w-full rounded-lg font-medium">Sign in</Button>
+          <Button type="submit" className="h-11 w-full rounded-lg text-base font-medium">Sign in</Button>
         </form>
-        <div className="flex w-full flex-col gap-3">
-          <div className="flex items-center gap-3 text-xs text-muted-foreground">
-            <span className="h-px flex-1 bg-border" />Or try a demo account<span className="h-px flex-1 bg-border" />
-          </div>
-          <div className="grid grid-cols-3 gap-2">
-            {DEMO_ACCOUNTS.map((a) => (
-              <Button key={a.id} type="button" size="sm" variant="secondary" className="h-9 rounded-lg border border-input bg-transparent text-muted-foreground shadow-none hover:bg-accent hover:text-foreground" onClick={() => { setEmail(a.email); setPassword(a.password); }}>
-                {a.role}
-              </Button>
-            ))}
-          </div>
-        </div>
+        <p className="text-sm text-muted-foreground">
+          No account yet? <a href="/signup" className="text-foreground underline-offset-4 hover:underline">Create account</a>
+        </p>
+        <p className="flex flex-wrap justify-center gap-x-1 text-sm text-muted-foreground">
+          Demo:
+          {DEMO_ACCOUNTS.map((a, i) => (
+            <span key={a.id}>
+              <button type="button" className="text-foreground underline-offset-4 hover:underline" onClick={() => { setEmail(a.email); setPassword(a.password); }}>{a.role}</button>
+              {i < DEMO_ACCOUNTS.length - 1 ? "," : ""}
+            </span>
+          ))}
+        </p>
       </div>
     </div>
   );

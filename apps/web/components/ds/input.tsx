@@ -10,7 +10,7 @@ export function Input({ label, hint, id, className, ...rest }: ComponentProps<ty
   return (
     <div className="flex flex-col gap-1.5">
       {label ? <Label htmlFor={id}>{label}</Label> : null}
-      <I id={id} className={cn("h-10 rounded-lg border-input bg-card px-3.5 text-sm shadow-xs placeholder:text-muted-foreground/60 focus-visible:border-foreground/40 focus-visible:ring-2 focus-visible:ring-foreground/10", className)} {...rest} />
+      <I id={id} className={cn("h-10 rounded-lg border-0 bg-card px-3.5 text-sm shadow-xs placeholder:text-muted-foreground/60 focus-visible:ring-2 focus-visible:ring-foreground/10", className)} {...rest} />
       {hint ? <span className="text-xs text-muted-foreground">{hint}</span> : null}
     </div>
   );

@@ -1,9 +1,10 @@
 import type {
   AiChatResponse, BusinessSummary, CreateOrderRequest, CreateProductRequest, CreateStockMovementRequest,
-  DashboardMetrics, LoginRequest, LoginResponse, Order, PaginatedResponse, Product, ReceiveOrderRequest,
-  ReceiveOrderResponse, StockMovement, UpdateProductRequest,
+  DashboardMetrics, LoginRequest, LoginResponse, Order, PaginatedResponse, Product, ReceiveOrderRequest, Role,
+  ReceiveOrderResponse, StockMovement, UpdateProductRequest, User,
 } from "@repo/api-contract";
-import { ApiFail, handle } from "./mock";
+import { ApiFail, handle, type AuditEntry } from "./mock";
+import type { Analytics, Customer, CustomerDetail } from "./sales";
 import { getToken } from "./session";
 
 const BASE = process.env.NEXT_PUBLIC_API_URL;
@@ -25,6 +26,12 @@ const act = (id: string, a: string, body?: unknown) => call<Order>("POST", `/ord
 
 export const api = {
   login: (b: LoginRequest) => call<LoginResponse>("POST", "/auth/login", b),
+  register: (b: { name: string; email: string; password: string; role: Role }) => call<LoginResponse>("POST", "/auth/register", b),
+  setRole: (role: Role) => call<User>("POST", "/auth/role", { role }),
+  audit: () => call<PaginatedResponse<AuditEntry>>("GET", "/audit"),
+  customers: () => call<PaginatedResponse<Customer>>("GET", "/customers"),
+  customer: (id: string) => call<CustomerDetail>("GET", `/customers/${id}`),
+  analytics: () => call<Analytics>("GET", "/analytics"),
   logout: () => call<unknown>("POST", "/auth/logout"),
   products: () => call<PaginatedResponse<Product>>("GET", "/products?page_size=100"),
   createProduct: (b: CreateProductRequest) => call<Product>("POST", "/products", b),

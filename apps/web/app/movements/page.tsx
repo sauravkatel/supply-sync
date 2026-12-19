@@ -11,21 +11,26 @@ import { LoadError } from "../../components/load-error";
 import { Screen } from "../../components/screen";
 import { api } from "../../lib/api";
 import { when } from "../../lib/fmt";
+import { cn } from "@/lib/utils";
 import { errMsg, useLoad } from "../../lib/use-load";
 import { Notice } from "@/components/ds/notice";
 
-const cols: Column<StockMovement>[] = [
-  { key: "t", header: "When", sort: (a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp), render: (m) => when(m.timestamp) },
-  { key: "p", header: "Product", render: (m) => m.product_name },
-  { key: "ty", header: "Type", render: (m) => <Badge tone={m.movement_type === "IN" ? "ok" : m.movement_type === "OUT" ? "warn" : "info"}>{m.movement_type}</Badge> },
-  { key: "q", header: "Qty", numeric: true, render: (m) => m.quantity },
-  { key: "u", header: "By", render: (m) => m.user_name },
-  { key: "n", header: "Note", render: (m) => m.note ?? "" },
-];
 
 function Body() {
   const products = useLoad(api.products);
   const moves = useLoad(api.movements);
+  const sku = new Map((products.data?.items ?? []).map((p) => [p.id, p.sku]));
+  const cols: Column<StockMovement>[] = [
+    { key: "t", header: "When", sort: (a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp), render: (m) => when(m.timestamp) },
+    { key: "p", header: "Product", render: (m) => <><strong>{m.product_name}</strong><div className="text-xs text-muted-foreground">{sku.get(m.product_id) ?? ""}</div></> },
+    { key: "ty", header: "Type", render: (m) => <Badge tone={m.movement_type === "IN" ? "ok" : m.movement_type === "OUT" ? "warn" : "info"}>{m.movement_type}</Badge> },
+    {
+      key: "q", header: "Qty", numeric: true, sort: (a, b) => a.quantity - b.quantity,
+      render: (m) => <span className={cn("font-medium", m.movement_type === "IN" && "text-emerald-500", m.movement_type === "OUT" && "text-amber-500")}>{m.movement_type === "IN" ? "+" : m.movement_type === "OUT" ? "−" : ""}{m.quantity}</span>,
+    },
+    { key: "u", header: "By", render: (m) => m.user_name },
+    { key: "n", header: "Note", render: (m) => <span className="text-muted-foreground">{m.note ?? "—"}</span> },
+  ];
   const [msg, setMsg] = useState<{ text: string; bad?: boolean }>();
   const [pid, setPid] = useState("");
   const [type, setType] = useState<MovementType>("OUT");

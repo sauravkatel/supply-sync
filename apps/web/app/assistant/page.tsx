@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, ChevronRight, ClipboardCheck, PackageMinus, RotateCcw, Sparkles, TrendingUp, Truck } from "lucide-react";
+import { ArrowUp, CaretRight as ChevronRight, ClipboardText as ClipboardCheck, Package as PackageMinus, ArrowCounterClockwise as RotateCcw, Sparkle as Sparkles, TrendUp as TrendingUp, Truck } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";

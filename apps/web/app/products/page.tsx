@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { LoadError } from "../../components/load-error";
 import { Screen } from "../../components/screen";
 import { api } from "../../lib/api";
+import { downloadCsv } from "../../lib/csv";
 import { money } from "../../lib/fmt";
 import { errMsg, useLoad } from "../../lib/use-load";
 import { Notice } from "@/components/ds/notice";
@@ -22,6 +23,8 @@ function Body({ user }: { user: User }) {
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<Product | "new" | null>(null);
   const [err, setErr] = useState<string>();
+  const [low, setLow] = useState(false);
+  const [drafted, setDrafted] = useState<string>();
   const canEdit = MGR.includes(user.role);
 
   const save = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -46,8 +49,20 @@ function Body({ user }: { user: User }) {
     }
   };
 
+  const rows = (data?.items ?? []).filter((p) => !low || p.current_stock <= p.minimum_stock);
+  const draft = async () => {
+    const need = (data?.items ?? []).filter((p) => p.current_stock <= p.minimum_stock && p.target_stock > p.current_stock);
+    try {
+      await Promise.all(need.map((p) => api.createOrder({ product_id: p.id, quantity: p.target_stock - p.current_stock })));
+      setDrafted(need.length ? `Drafted ${need.length} order${need.length > 1 ? "s" : ""} up to target stock. See Orders.` : "Nothing needs reordering.");
+    } catch (x) {
+      setDrafted(errMsg(x));
+    }
+  };
+  const exportCsv = () => downloadCsv("products.csv", ["name", "sku", "unit", "in_stock", "minimum", "target", "supplier", "unit_cost"], rows.map((p) => [p.name, p.sku, p.unit, p.current_stock, p.minimum_stock, p.target_stock, p.supplier_name, p.unit_cost]));
+
   const cols: Column<Product>[] = [
-    { key: "n", header: "Product", sort: (a, b) => a.name.localeCompare(b.name), render: (p) => <><strong>{p.name}</strong><div className="text-xs text-muted-foreground">{p.sku}</div></> },
+    { key: "n", header: "Product", sort: (a, b) => a.name.localeCompare(b.name), render: (p) => <><a href={`/products/${p.id}`} className="font-semibold hover:underline">{p.name}</a><div className="text-xs text-muted-foreground">{p.sku}</div></> },
     { key: "u", header: "Unit", render: (p) => p.unit },
     {
       key: "s", header: "In stock", numeric: true, sort: (a, b) => a.current_stock - b.current_stock,
@@ -68,7 +83,7 @@ function Body({ user }: { user: User }) {
     <>
       <LoadError error={error} retry={() => void reload()} />
       <Dialog open={!!editing} onOpenChange={(o) => { if (!o) { setEditing(null); setErr(undefined); } }}>
-        <DialogContent className="gap-5 rounded-2xl border border-white/15 bg-card p-7 shadow-2xl sm:max-w-2xl">
+        <DialogContent className="gap-5 rounded-2xl border-0 bg-popover p-7 shadow-2xl sm:max-w-2xl">
           <DialogHeader className="gap-1.5">
             <DialogTitle className="text-lg">{e ? `Edit ${e.name}` : "New product"}</DialogTitle>
             <DialogDescription>{e ? "Update this product's details. Stock is calculated from movements." : "Add a product to your catalogue. Stock starts at zero and comes from movements."}</DialogDescription>
@@ -91,8 +106,16 @@ function Body({ user }: { user: User }) {
           </form>
         </DialogContent>
       </Dialog>
-      <Card flush title={`${data?.total ?? 0} products`} action={canEdit ? <Button size="sm" onClick={() => setEditing("new")}>Add product</Button> : null}>
-        <DataTable columns={cols} rows={data?.items ?? []} rowKey={(p) => p.id} loading={loading} empty="No products yet." searchBy={(p) => `${p.name} ${p.sku} ${p.supplier_name}`} />
+      {drafted ? <Notice>{drafted}</Notice> : null}
+      <Card flush title={`${data?.total ?? 0} products`} action={
+        <div className="flex flex-wrap gap-2">
+          {canEdit ? <Button size="sm" variant="secondary" onClick={() => void draft()}>Draft orders</Button> : null}
+          <Button size="sm" variant={low ? "primary" : "secondary"} onClick={() => setLow(!low)}>Needs reorder</Button>
+          <Button size="sm" variant="secondary" onClick={exportCsv}>Export CSV</Button>
+          {canEdit ? <Button size="sm" onClick={() => setEditing("new")}>Add product</Button> : null}
+        </div>
+      }>
+        <DataTable columns={cols} rows={rows} rowKey={(p) => p.id} loading={loading} empty="No products yet." searchBy={(p) => `${p.name} ${p.sku} ${p.supplier_name}`} />
       </Card>
     </>
   );

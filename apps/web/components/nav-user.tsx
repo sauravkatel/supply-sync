@@ -1,7 +1,7 @@
 "use client";
 
-import type { User } from "@repo/api-contract";
-import { Check, ChevronDown, LogOut, Monitor, Moon, Palette, Sun, Users } from "lucide-react";
+import type { Role, User } from "@repo/api-contract";
+import { Check, IdentificationBadge, CaretUp as ChevronUp, SignOut as LogOut, Monitor, Moon, Palette, Sun, Users } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,7 @@ import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { api } from "@/lib/api";
 import { DEMO_ACCOUNTS } from "@/lib/mock";
-import { setSession } from "@/lib/session";
+import { getSession, setSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
 type Theme = "light" | "dark" | "system";
@@ -77,6 +77,16 @@ export function NavUser({ user, onSignOut }: { user: User; onSignOut: () => void
       setSwitching(undefined);
     }
   };
+  const setRole = async (role: Role) => {
+    if (role === user.role) return;
+    try {
+      const u = await api.setRole(role);
+      setSession({ token: getSession()!.token, user: u });
+      location.reload();
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Could not change position");
+    }
+  };
   return (
     <SidebarMenu>
       <SidebarMenuItem>
@@ -88,7 +98,7 @@ export function NavUser({ user, onSignOut }: { user: User; onSignOut: () => void
                 <span className="truncate font-medium">{user.name}</span>
                 <span className="truncate text-xs text-muted-foreground">{user.role}</span>
               </div>
-              <ChevronDown className="ml-auto size-4 shrink-0 text-neutral-500 transition-transform duration-200 group-data-[state=open]/acct:rotate-180" />
+              <ChevronUp className="ml-auto size-4 shrink-0 text-neutral-500 transition-transform duration-200 group-data-[state=open]/acct:rotate-180" />
             </SidebarMenuButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent className="w-(--radix-dropdown-menu-trigger-width) min-w-60 rounded-xl p-1.5 shadow-2xl" side="top" align="center" sideOffset={8}>
@@ -125,6 +135,20 @@ export function NavUser({ user, onSignOut }: { user: User; onSignOut: () => void
                       <span className="truncate text-xs text-muted-foreground">{switching === a.id ? "Switching…" : a.role}</span>
                     </div>
                     {a.id === user.id ? <Check className="size-4 text-neutral-500" /> : null}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger className={ROW}>
+                <IdentificationBadge />
+                Position
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="w-52 rounded-xl p-1.5 shadow-2xl">
+                {(["Warehouse Staff", "Manager", "Admin"] as Role[]).map((r) => (
+                  <DropdownMenuItem key={r} className="h-10 gap-3 rounded-lg px-3" onSelect={() => void setRole(r)}>
+                    <span className="flex-1">{r}</span>
+                    {r === user.role ? <Check className="size-4 text-neutral-500" /> : null}
                   </DropdownMenuItem>
                 ))}
               </DropdownMenuSubContent>

@@ -23,6 +23,23 @@ const admin: Acct = { id: "u1", name: "Asha Admin", email: "admin@supplysync.dem
 const manager: Acct = { id: "u2", name: "Mohan Manager", email: "manager@supplysync.demo", role: "Manager", password: "demo1234" };
 const staff: Acct = { id: "u3", name: "Sita Staff", email: "staff@supplysync.demo", role: "Warehouse Staff", password: "demo1234" };
 export const DEMO_ACCOUNTS = [admin, manager, staff];
+import { analyticsOf, customerOf, customersOf } from "./sales";
+export type AuditEntry = { id: string; at: string; user_name: string; role: Role; action: string };
+const AKEY = "ss-mock-audit";
+const audit = (): AuditEntry[] => JSON.parse(localStorage.getItem(AKEY) ?? "[]");
+const say = (r: string) => {
+  const m = r.match(/^POST \/orders\/[^/]+\/(\w+)$/);
+  if (m) return `Order ${m[1]}`;
+  if (r === "POST /products") return "Created product";
+  if (/^(PUT|PATCH) \/products\//.test(r)) return "Updated product";
+  if (r === "POST /stock-movements") return "Recorded stock movement";
+  if (r === "POST /orders") return "Created order";
+  if (r === "POST /auth/role") return "Changed own position";
+  if (r === "POST /admin/reset") return "Reset data";
+  return r;
+};
+const UKEY = "ss-mock-users";
+const accounts = (): Acct[] => [...DEMO_ACCOUNTS, ...JSON.parse(localStorage.getItem(UKEY) ?? "[]")];
 
 const OPEN: OrderStatus[] = ["Pending", "Approved", "Ordered"];
 const MGR: Role[] = ["Admin", "Manager"];
@@ -187,13 +204,27 @@ export function handle(method: string, url: string, body: unknown, token: string
   const route = `${method} ${path}`;
   if (route === "POST /auth/login") {
     const b = body as LoginRequest;
-    const a = DEMO_ACCOUNTS.find((x) => x.email === b.email && x.password === b.password);
+    const a = accounts().find((x) => x.email === b.email && x.password === b.password);
     if (!a) throw new ApiFail(401, "invalid_credentials", "Wrong email or password");
     return { access_token: `mock-${a.id}`, token_type: "bearer", user: toUser(a) } satisfies LoginResponse;
   }
-  const acct = DEMO_ACCOUNTS.find((a) => `mock-${a.id}` === token);
+  if (route === "POST /auth/register") {
+    const b = body as { name: string; email: string; password: string; role: Role };
+    if (accounts().some((x) => x.email === b.email)) throw new ApiFail(409, "email_taken", "Email already registered");
+    const a: Acct = { id: uid(), name: b.name, email: b.email, role: b.role, password: b.password };
+    localStorage.setItem(UKEY, JSON.stringify([...accounts().slice(DEMO_ACCOUNTS.length), a]));
+    return { access_token: `mock-${a.id}`, token_type: "bearer", user: toUser(a) } satisfies LoginResponse;
+  }
+  const acct = accounts().find((a) => `mock-${a.id}` === token);
   if (!acct) throw new ApiFail(401, "unauthorized", "Sign in first");
   const user = toUser(acct);
+  if (route === "POST /auth/role") {
+    const r = (body as { role: Role }).role;
+    const mine = accounts().slice(DEMO_ACCOUNTS.length);
+    if (!mine.some((x) => x.id === acct.id)) throw new ApiFail(403, "forbidden", "Demo accounts are fixed");
+    localStorage.setItem(UKEY, JSON.stringify(mine.map((x) => (x.id === acct.id ? { ...x, role: r } : x))));
+    return { ...user, role: r };
+  }
   const can = (...roles: Role[]) => {
     if (!roles.includes(user.role)) throw new ApiFail(403, "forbidden", `${user.role} cannot do this`);
   };
@@ -322,6 +353,16 @@ export function handle(method: string, url: string, body: unknown, token: string
         movement_chart: chart,
       } satisfies DashboardMetrics;
     }
+    if (route === "GET /customers" || route === "GET /analytics" || path.startsWith("/customers/")) {
+      can(...MGR);
+      if (route === "GET /customers") return page(customersOf(db.products));
+      if (route === "GET /analytics") return analyticsOf(db.products);
+      return must(customerOf(db.products, path.split("/")[2] ?? ""), "Customer");
+    }
+    if (route === "GET /audit") {
+      can(...MGR);
+      return page(audit());
+    }
     if (route === "POST /ai/chat") return chat(db, (body as { message: string }).message);
     if (route === "GET /ai/summary") return summary(db);
     if (route === "POST /admin/reset") {
@@ -334,5 +375,9 @@ export function handle(method: string, url: string, body: unknown, token: string
 
   const out = run();
   save(db);
+  if (method !== "GET" && route !== "POST /auth/logout" && route !== "POST /ai/chat") {
+    const e: AuditEntry = { id: uid(), at: iso(Date.now()), user_name: user.name, role: user.role, action: say(route) };
+    localStorage.setItem(AKEY, JSON.stringify([e, ...audit()].slice(0, 200)));
+  }
   return out;
 }

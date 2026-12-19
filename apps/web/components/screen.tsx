@@ -2,10 +2,11 @@
 
 import type { User } from "@repo/api-contract";
 import { Logo } from "@repo/ui/icon";
-import { ClipboardList, Plus, LayoutDashboard, Package, Sparkles, ArrowLeftRight } from "lucide-react";
+import { Truck, ListChecks, UsersThree, ChartLineUp, ClipboardText as ClipboardList, Plus, SquaresFour as LayoutDashboard, Package, Sparkle as Sparkles, ArrowsLeftRight as ArrowLeftRight } from "@phosphor-icons/react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { NavUser } from "@/components/nav-user";
+import { NotifBell } from "@/components/notif-bell";
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarHeader, SidebarInset,
   SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarTrigger,
@@ -13,12 +14,16 @@ import {
 import { api } from "../lib/api";
 import { getSession, setSession } from "../lib/session";
 
-const nav = [
+const nav: { href: string; label: string; Icon: typeof Package; mgr?: boolean }[] = [
   { href: "/", label: "Dashboard", Icon: LayoutDashboard },
   { href: "/products", label: "Products", Icon: Package },
+  { href: "/suppliers", label: "Suppliers", Icon: Truck, mgr: true },
+  { href: "/customers", label: "Customers", Icon: UsersThree, mgr: true },
+  { href: "/analytics", label: "Analytics", Icon: ChartLineUp, mgr: true },
   { href: "/movements", label: "Stock movements", Icon: ArrowLeftRight },
   { href: "/orders", label: "Orders", Icon: ClipboardList },
   { href: "/assistant", label: "AI assistant", Icon: Sparkles },
+  { href: "/audit", label: "Audit log", Icon: ListChecks, mgr: true },
 ];
 
 export function Screen({
@@ -55,11 +60,11 @@ export function Screen({
             SupplySync
           </div>
         </SidebarHeader>
-        <SidebarContent>
+        <SidebarContent className="overflow-x-hidden overflow-y-auto [scrollbar-width:thin] [scrollbar-color:var(--border)_transparent]">
           <SidebarGroup>
             <SidebarGroupContent>
               <SidebarMenu>
-                {nav.map(({ href: h, label, Icon }) => (
+                {nav.filter((n) => !n.mgr || user.role !== "Warehouse Staff").map(({ href: h, label, Icon }) => (
                   <SidebarMenuItem key={h}>
                     <SidebarMenuButton asChild isActive={h === href} className="h-10 gap-3 px-3 text-[15px] [&>svg]:size-[18px]">
                       <a href={h}>
@@ -80,7 +85,10 @@ export function Screen({
       <SidebarInset>
         <header className="flex h-14 items-center gap-2 px-4">
           <SidebarTrigger />
-          <Button asChild size="sm" className="ml-auto"><a href="/orders"><Plus />New order</a></Button>
+          <div className="ml-auto flex items-center gap-1">
+            <NotifBell user={user} />
+            <Button asChild size="sm"><a href="/orders"><Plus />New order</a></Button>
+          </div>
         </header>
         <main className="animate-enter motion-reduce:animate-none mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 p-4 pt-2 md:p-8 md:pt-2">
           <div>
