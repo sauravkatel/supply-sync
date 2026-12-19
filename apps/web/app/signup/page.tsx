@@ -24,7 +24,7 @@ export default function Signup() {
     try {
       const r = await api.register({ name, email, password, role });
       setSession({ token: r.access_token, user: r.user });
-      location.replace("/");
+      location.replace("/dashboard");
     } catch (err) {
       setError(errMsg(err));
     }

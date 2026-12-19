@@ -15,7 +15,7 @@ import { api } from "../lib/api";
 import { getSession, setSession } from "../lib/session";
 
 const nav: { href: string; label: string; Icon: typeof Package; mgr?: boolean }[] = [
-  { href: "/", label: "Dashboard", Icon: LayoutDashboard },
+  { href: "/dashboard", label: "Dashboard", Icon: LayoutDashboard },
   { href: "/products", label: "Products", Icon: Package },
   { href: "/suppliers", label: "Suppliers", Icon: Truck, mgr: true },
   { href: "/customers", label: "Customers", Icon: UsersThree, mgr: true },
