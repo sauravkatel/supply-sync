@@ -30,6 +30,15 @@ export interface User {
   role: Role;
 }
 
+export type PaginatedUsers = PaginatedResponse<User>;
+
+export interface CreateUserRequest {
+  name: string;
+  email: string;
+  password: string;
+  role: Role;
+}
+
 export interface LoginRequest {
   email: string;
   password: string;
@@ -129,7 +138,11 @@ export interface DashboardMetrics {
   delivery_shortfall_count: number;
   total_inventory_value: number;
   recent_movements: StockMovement[];
-  movement_chart: Array<{ date: string; in_quantity: number; out_quantity: number }>;
+  movement_chart: Array<{
+    date: string;
+    in_quantity: number;
+    out_quantity: number;
+  }>;
 }
 
 export interface Shortfall {
