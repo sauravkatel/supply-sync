@@ -1,7 +1,7 @@
 "use client";
 
 import type { DashboardMetrics } from "@repo/api-contract";
-import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import {
   ChartContainer,
   ChartLegend,
@@ -20,24 +20,16 @@ const short = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString("e
 
 export function MovementChart({ data }: { data: DashboardMetrics["movement_chart"] }) {
   return (
-    <ChartContainer config={config} className="aspect-auto h-56 w-full" aria-label="Stock in and out over time">
-      <AreaChart data={data} margin={{ left: 0, right: 8, top: 8 }}>
-        <defs>
-          {(["in_quantity", "out_quantity"] as const).map((k) => (
-            <linearGradient key={k} id={`fill-${k}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor={`var(--color-${k})`} stopOpacity={0.35} />
-              <stop offset="95%" stopColor={`var(--color-${k})`} stopOpacity={0.02} />
-            </linearGradient>
-          ))}
-        </defs>
+    <ChartContainer config={config} className="aspect-auto h-64 w-full" aria-label="Stock in and out over time">
+      <BarChart data={data} margin={{ left: 0, right: 8, top: 8 }} barGap={2} barCategoryGap="22%">
         <CartesianGrid vertical={false} strokeDasharray="3 3" />
-        <XAxis dataKey="date" tickLine={false} axisLine={false} tickMargin={8} minTickGap={24} tickFormatter={short} />
+        <XAxis dataKey="date" tickLine={false} axisLine={false} tickMargin={8} minTickGap={16} tickFormatter={short} />
         <YAxis tickLine={false} axisLine={false} tickMargin={8} width={36} allowDecimals={false} />
-        <ChartTooltip cursor={{ strokeDasharray: "3 3" }} content={<ChartTooltipContent indicator="dot" labelFormatter={(v) => short(String(v))} />} />
-        <Area dataKey="out_quantity" type="monotone" stroke="var(--color-out_quantity)" strokeWidth={2} fill="url(#fill-out_quantity)" />
-        <Area dataKey="in_quantity" type="monotone" stroke="var(--color-in_quantity)" strokeWidth={2} fill="url(#fill-in_quantity)" />
+        <ChartTooltip cursor={{ fill: "var(--muted)", opacity: 0.4 }} content={<ChartTooltipContent indicator="dot" labelFormatter={(v) => short(String(v))} />} />
+        <Bar dataKey="in_quantity" fill="var(--color-in_quantity)" radius={[4, 4, 0, 0]} maxBarSize={18} />
+        <Bar dataKey="out_quantity" fill="var(--color-out_quantity)" radius={[4, 4, 0, 0]} maxBarSize={18} />
         <ChartLegend content={<ChartLegendContent />} />
-      </AreaChart>
+      </BarChart>
     </ChartContainer>
   );
 }
