@@ -101,7 +101,7 @@ export function SettingsDialog({ user, open, onOpenChange }: { user: User; open:
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="gap-4 sm:max-w-xl">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] gap-4 overflow-hidden sm:max-w-xl">
           <DialogHeader>
             <DialogTitle>Settings</DialogTitle>
             <DialogDescription className="sr-only">Members and company name.</DialogDescription>
@@ -112,7 +112,7 @@ export function SettingsDialog({ user, open, onOpenChange }: { user: User; open:
               <TabsTrigger value="company" className={TAB}>Company</TabsTrigger>
             </TabsList>
             {err ? <Notice bad>{err}</Notice> : null}
-            <TabsContent value="members" className="flex h-80 flex-col gap-3">
+            <TabsContent value="members" className="flex h-80 max-h-[calc(100dvh-14rem)] min-h-48 flex-col gap-3">
               {isAdmin ? <div><Button size="sm" variant="secondary" onClick={() => closeAdd(true)}>Add member</Button></div> : null}
               {!canSee ? (
                 <div className="flex flex-col gap-3">
@@ -120,7 +120,7 @@ export function SettingsDialog({ user, open, onOpenChange }: { user: User; open:
                   <Select label="Your position" value={user.role} onValueChange={(v) => void setOwnRole(v as Role)} options={options} />
                 </div>
               ) : null}
-              <ul className="flex flex-col divide-y overflow-x-hidden overflow-y-auto">
+              <ul className="flex min-h-0 flex-1 flex-col divide-y overflow-x-hidden overflow-y-auto">
                 {(members ?? []).map((m) => (
                   <li key={m.id} className="flex items-center gap-3 py-3">
                     <Avatar className="size-8"><AvatarFallback className="text-xs font-semibold">{initials(m.name)}</AvatarFallback></Avatar>
@@ -151,7 +151,7 @@ export function SettingsDialog({ user, open, onOpenChange }: { user: User; open:
                 ))}
               </ul>
             </TabsContent>
-            <TabsContent value="company" className="h-80">
+            <TabsContent value="company" className="h-80 max-h-[calc(100dvh-14rem)] min-h-48 overflow-y-auto">
               {isAdmin ? (
                 <div className="flex flex-col gap-4">
                   <Input className="ring-0 focus-visible:ring-0" label="Company or institute name" placeholder="Shown in the sidebar and on the login page" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
