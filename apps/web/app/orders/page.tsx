@@ -6,7 +6,9 @@ import { Button } from "@/components/ds/button";
 import { Card } from "@/components/ds/card";
 import { DataTable, type Column } from "@/components/ds/data-table";
 import { Input, Select } from "@/components/ds/input";
+import { DotsThree } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { LoadError } from "../../components/load-error";
@@ -88,35 +90,64 @@ function Body({ user }: { user: User }) {
 
   const OPEN = ["Approved", "Ordered", "Partially Received"];
   const inView = (o: Order) => view === "all" || (view === "open" ? OPEN.includes(o.status) : view === "closed" ? o.status !== "Pending" && !OPEN.includes(o.status) : o.status === view);
+  const all = orders.data?.items ?? [];
+  const count = (v: string) => all.filter((o) => v === "all" || (v === "open" ? OPEN.includes(o.status) : v === "closed" ? o.status !== "Pending" && !OPEN.includes(o.status) : o.status === v)).length;
+  const who = (o: Order) => o.created_by_name ?? (/^[0-9a-f-]{32,36}$/i.test(o.created_by) ? (o.is_automatic ? "System" : "Unknown user") : o.created_by);
+  const go = (fn: () => Promise<unknown>) => void run(async () => { await fn(); });
+  const actions = (o: Order) => {
+    const menu: { label: string; fn: () => void }[] = [];
+    let main: { label: string; fn: () => void } | undefined;
+    if (isMgr && o.status === "Pending") {
+      main = { label: "Approve", fn: () => go(() => api.approve(o.id)) };
+      menu.push({ label: "Reject", fn: () => setPanel({ kind: "reject", o }) });
+    } else if (isMgr && o.status === "Approved") main = { label: "Mark ordered", fn: () => go(() => api.markOrdered(o.id)) };
+    else if (["Ordered", "Partially Received"].includes(o.status)) main = { label: "Receive", fn: () => setPanel({ kind: "receive", o }) };
+    if (isMgr && ["Pending", "Approved", "Ordered"].includes(o.status)) menu.push({ label: "Cancel order", fn: () => go(() => api.cancel(o.id)) });
+    return { main, menu };
+  };
   const cols: Column<Order>[] = [
-    { key: "p", header: "Product", render: (o) => <><strong>{o.product_name}</strong><div className="text-xs text-muted-foreground">{o.supplier_name}</div></> },
-    { key: "q", header: "Ordered", numeric: true, render: (o) => o.quantity },
-    { key: "r", header: "Received", numeric: true, render: (o) => (o.received_quantity > 0 ? o.received_quantity : "—") },
+    { key: "p", header: "Product", sort: (a, b) => a.product_name.localeCompare(b.product_name), render: (o) => <><strong>{o.product_name}</strong><div className="text-xs text-muted-foreground">{o.supplier_name}</div></> },
+    {
+      key: "q", header: "Quantity", sort: (a, b) => a.quantity - b.quantity,
+      render: (o) => (
+        <div className="flex min-w-24 flex-col gap-1">
+          <span className="tabular-nums">{o.received_quantity > 0 ? `${o.received_quantity} of ${o.quantity}` : o.quantity}</span>
+          {o.received_quantity > 0 ? <div className="h-1 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-foreground/70" style={{ width: `${Math.min(100, (o.received_quantity / o.quantity) * 100)}%` }} /></div> : null}
+        </div>
+      ),
+    },
     {
       key: "s", header: "Status",
       render: (o) => (
         <div className="flex flex-col items-start gap-1">
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <Badge tone={orderTone[o.status]}>{o.status}</Badge>
-            {o.is_automatic ? <Badge tone="info">Auto</Badge> : null}
             {o.status === "Partially Received" ? <Badge tone="bad">Short {o.quantity - o.received_quantity}</Badge> : null}
           </div>
           {o.rejection_note ? <span className="max-w-56 truncate text-xs text-muted-foreground" title={o.rejection_note}>{o.rejection_note}</span> : null}
         </div>
       ),
     },
-    { key: "c", header: "Created", render: (o) => <>{o.created_by}<div className="text-xs text-muted-foreground">{when(o.created_at)}</div></> },
+    { key: "c", header: "Requested", sort: (a, b) => a.created_at.localeCompare(b.created_at), render: (o) => <>{who(o)}{o.is_automatic ? <span className="text-muted-foreground"> · auto</span> : null}<div className="text-xs text-muted-foreground">{when(o.created_at)}</div></> },
     {
       key: "a", header: "",
-      render: (o) => (
-        <span className="flex items-center justify-end gap-2 whitespace-nowrap">
-          {isMgr && o.status === "Pending" ? <><Button size="sm" onClick={() => void run(async () => { await api.approve(o.id); })}>Approve</Button><Button size="sm" variant="danger" onClick={() => setPanel({ kind: "reject", o })}>Reject</Button></> : null}
-          {!isMgr && o.status === "Pending" ? <span className="text-xs text-muted-foreground">Needs manager approval</span> : null}
-          {isMgr && o.status === "Approved" ? <Button size="sm" onClick={() => void run(async () => { await api.markOrdered(o.id); })}>Mark ordered</Button> : null}
-          {["Ordered", "Partially Received"].includes(o.status) ? <Button size="sm" onClick={() => setPanel({ kind: "receive", o })}>Receive</Button> : null}
-          {isMgr && ["Pending", "Approved", "Ordered"].includes(o.status) ? <Button size="sm" variant="ghost" onClick={() => void run(async () => { await api.cancel(o.id); })}>Cancel</Button> : null}
-        </span>
-      ),
+      render: (o) => {
+        const { main, menu } = actions(o);
+        if (!isMgr && o.status === "Pending") return <span className="block text-right text-xs text-muted-foreground">Needs manager approval</span>;
+        return (
+          <span className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+            {main ? <Button size="sm" onClick={main.fn}>{main.label}</Button> : null}
+            {menu.length ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild><Button size="sm" variant="ghost" aria-label="More actions" className="size-8 px-0"><DotsThree className="size-5" weight="bold" /></Button></DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {menu.map((m) => <DropdownMenuItem key={m.label} onSelect={m.fn}>{m.label}</DropdownMenuItem>)}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : null}
+          </span>
+        );
+      },
     },
   ];
 
@@ -159,8 +190,8 @@ function Body({ user }: { user: User }) {
           </form>
         </DialogContent>
       </Dialog>
-      <Card flush title="Orders" action={<div className="flex flex-wrap items-center gap-3"><Tabs value={view} onValueChange={setView}><TabsList><TabsTrigger value="all">All</TabsTrigger><TabsTrigger value="Pending">Pending</TabsTrigger><TabsTrigger value="open">Open</TabsTrigger><TabsTrigger value="closed">Closed</TabsTrigger></TabsList></Tabs><Button size="sm" onClick={() => setCreating(true)}>New reorder request</Button></div>}>
-        <DataTable columns={cols} rows={(orders.data?.items ?? []).filter(inView)} rowKey={(o) => o.id} loading={orders.loading} empty="No reorder requests yet." />
+      <Card flush title="Orders" action={<div className="flex flex-wrap items-center gap-3"><Tabs value={view} onValueChange={setView}><TabsList>{["all", "Pending", "open", "closed"].map((v) => <TabsTrigger key={v} value={v}>{v === "all" ? "All" : v[0]!.toUpperCase() + v.slice(1)} <span className="ml-1 text-muted-foreground tabular-nums">{count(v)}</span></TabsTrigger>)}</TabsList></Tabs><Button size="sm" onClick={() => setCreating(true)}>New reorder request</Button></div>}>
+        <DataTable columns={cols} rows={all.filter(inView)} rowKey={(o) => o.id} searchBy={(o) => `${o.product_name} ${o.supplier_name} ${who(o)}`} loading={orders.loading} empty="No reorder requests yet." />
       </Card>
     </>
   );

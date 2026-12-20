@@ -120,6 +120,7 @@ export interface Order {
   status: OrderStatus;
   is_automatic: boolean;
   created_by: string;
+  created_by_name?: string;
   approved_by: string | null;
   rejection_note: string | null;
   created_at: string;

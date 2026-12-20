@@ -14,6 +14,7 @@ import {
   withTransaction,
 } from "../../database.js";
 import { readJsonBody, sendJson } from "../auth/auth.js";
+import { sendLowStockEmail } from "../notify/email.js";
 
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -451,6 +452,12 @@ export async function handleCreateStockMovement(
         movement: movementFromRow(movementRow),
         product: productFromRow(updatedProductRow),
         automaticOrder: order,
+        low:
+          movementType === "OUT" &&
+          currentStock > Number(productRow.minimum_stock) &&
+          nextStock <= Number(productRow.minimum_stock)
+            ? { name: String(productRow.name), stock: nextStock, minimum: Number(productRow.minimum_stock) }
+            : null,
       };
     });
 
@@ -472,6 +479,7 @@ export async function handleCreateStockMovement(
       });
       return;
     }
+    if (result.low) await sendLowStockEmail(authenticatedUserId, result.low);
     const payload: StockMovementResult = {
       movement: result.movement,
       product: result.product,

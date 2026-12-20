@@ -56,6 +56,7 @@ function orderFromRow(row: Record<string, unknown>): Order {
     status: String(row.status) as OrderStatus,
     is_automatic: Boolean(row.is_automatic),
     created_by: String(row.created_by),
+    created_by_name: row.created_by_name == null ? undefined : String(row.created_by_name),
     approved_by: row.approved_by === null ? null : String(row.approved_by),
     rejection_note:
       row.rejection_note === null ? null : String(row.rejection_note),
@@ -70,10 +71,11 @@ const orderSelect = `select o.id, o.product_id, p.name as product_name,
                             p.sku as product_sku, o.quantity,
                             o.received_quantity, o.unit_cost,
                             o.supplier_name, o.status, o.is_automatic,
-                            o.created_by, o.approved_by, o.rejection_note,
+                            o.created_by, cu.name as created_by_name, o.approved_by, o.rejection_note,
                             o.created_at, o.updated_at, o.ordered_at, o.received_at
                        from public.orders o
-                       join public.products p on p.id = o.product_id`;
+                       join public.products p on p.id = o.product_id
+                       left join public.users cu on cu.id::text = o.created_by::text`;
 
 function ensureDatabaseConfigured(): void {
   if (!isDatabaseConfigured()) {
