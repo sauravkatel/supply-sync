@@ -14,4 +14,4 @@ export const orderTone: Record<OrderStatus, Tone> = {
 
 /** Who made an order: a name, never a raw id. */
 export const orderBy = (o: Order) =>
-  o.created_by_name ?? (/^[0-9a-f-]{32,36}$/i.test(o.created_by) ? (o.is_automatic ? "System" : "Unknown user") : o.created_by);
+  o.created_by_name ?? (/^[0-9a-f-]{32,36}$/i.test(o.created_by) ? (o.is_automatic ? "System" : "Imported") : o.created_by);

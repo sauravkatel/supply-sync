@@ -22,6 +22,7 @@ export function DataTable<T>({
   loading = false,
   empty = "Nothing here yet.",
   searchBy,
+  mobileCard,
 }: {
   columns: Column<T>[];
   rows: T[];
@@ -29,6 +30,7 @@ export function DataTable<T>({
   loading?: boolean;
   empty?: string;
   searchBy?: (row: T) => string;
+  mobileCard?: (row: T) => ReactNode;
 }) {
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 }>();
@@ -46,6 +48,8 @@ export function DataTable<T>({
           <Input className="h-10 w-full border-0 bg-muted shadow-none dark:bg-muted focus-visible:border-transparent focus-visible:ring-0 focus-visible:bg-accent dark:focus-visible:bg-accent" type="search" placeholder="Search" aria-label="Search" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
       ) : null}
+      {mobileCard && !loading ? <div className="divide-y divide-border/40 md:hidden">{shown.map((r) => <div key={rowKey(r)}>{mobileCard(r)}</div>)}</div> : null}
+      <div className={mobileCard ? "hidden md:block" : undefined}>
       <Table>
         <TableHeader>
           <TableRow className="border-border/50 hover:bg-transparent">
@@ -85,6 +89,7 @@ export function DataTable<T>({
               ))}
         </TableBody>
       </Table>
+      </div>
       {!loading && shown.length === 0 ? <p className="py-7 text-center text-sm text-muted-foreground">{term ? `No matches for "${q.trim()}".` : empty}</p> : null}
     </>
   );

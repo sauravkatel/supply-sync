@@ -105,6 +105,44 @@ function Body({ user }: { user: User }) {
     if (isMgr && ["Pending", "Approved", "Ordered"].includes(o.status)) menu.push({ label: "Cancel order", fn: () => go(() => api.cancel(o.id)) });
     return { main, menu };
   };
+  const actionCell = (o: Order) => {
+    const { main, menu } = actions(o);
+    if (!isMgr && o.status === "Pending") return <span className="block text-right text-xs text-muted-foreground">Needs manager approval</span>;
+    if (!main && !menu.length) return <span className="block text-right text-xs text-muted-foreground">—</span>;
+    return (
+      <span className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+        {main ? <Button size="sm" className="min-w-28" onClick={main.fn}>{main.label}</Button> : null}
+        {menu.length ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild><Button size="sm" variant="ghost" aria-label="More actions" className="size-8 px-0"><DotsThree className="size-5" weight="bold" /></Button></DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {menu.map((m) => <DropdownMenuItem key={m.label} onSelect={m.fn}>{m.label}</DropdownMenuItem>)}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : <span className="size-8" aria-hidden />}
+      </span>
+    );
+  };
+  const card = (o: Order) => (
+    <div className="flex flex-col gap-3 px-4 py-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <strong className="block truncate">{o.product_name}</strong>
+          <div className="truncate text-xs text-muted-foreground">{o.supplier_name}</div>
+        </div>
+        <Badge tone={orderTone[o.status]}>{o.status}</Badge>
+      </div>
+      <div className="flex items-center justify-between gap-3 text-sm">
+        <span className="flex items-center gap-1.5 tabular-nums">
+          {o.received_quantity > 0 ? `${o.received_quantity} of ${o.quantity} units` : `${o.quantity} units`}
+          {o.status === "Partially Received" ? <Badge tone="bad">Short {o.quantity - o.received_quantity}</Badge> : null}
+        </span>
+        <span className="truncate text-xs text-muted-foreground">{who(o)}{o.is_automatic ? " · auto" : ""} · {when(o.created_at)}</span>
+      </div>
+      {o.rejection_note ? <span className="text-xs text-muted-foreground">{o.rejection_note}</span> : null}
+      {actionCell(o)}
+    </div>
+  );
   const cols: Column<Order>[] = [
     { key: "p", header: "Product", sort: (a, b) => a.product_name.localeCompare(b.product_name), render: (o) => <><strong>{o.product_name}</strong><div className="text-xs text-muted-foreground">{o.supplier_name}</div></> },
     {
@@ -129,26 +167,7 @@ function Body({ user }: { user: User }) {
       ),
     },
     { key: "c", header: "Requested", sort: (a, b) => a.created_at.localeCompare(b.created_at), render: (o) => <>{who(o)}{o.is_automatic ? <span className="text-muted-foreground"> · auto</span> : null}<div className="text-xs text-muted-foreground">{when(o.created_at)}</div></> },
-    {
-      key: "a", header: "",
-      render: (o) => {
-        const { main, menu } = actions(o);
-        if (!isMgr && o.status === "Pending") return <span className="block text-right text-xs text-muted-foreground">Needs manager approval</span>;
-        return (
-          <span className="flex items-center justify-end gap-1.5 whitespace-nowrap">
-            {main ? <Button size="sm" onClick={main.fn}>{main.label}</Button> : null}
-            {menu.length ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild><Button size="sm" variant="ghost" aria-label="More actions" className="size-8 px-0"><DotsThree className="size-5" weight="bold" /></Button></DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  {menu.map((m) => <DropdownMenuItem key={m.label} onSelect={m.fn}>{m.label}</DropdownMenuItem>)}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            ) : null}
-          </span>
-        );
-      },
-    },
+    { key: "a", header: "", render: actionCell },
   ];
 
   return (
@@ -191,7 +210,7 @@ function Body({ user }: { user: User }) {
         </DialogContent>
       </Dialog>
       <Card flush title="Orders" action={<div className="flex flex-wrap items-center gap-3"><Tabs value={view} onValueChange={setView}><TabsList>{["all", "Pending", "open", "closed"].map((v) => <TabsTrigger key={v} value={v}>{v === "all" ? "All" : v[0]!.toUpperCase() + v.slice(1)} <span className="ml-1 text-muted-foreground tabular-nums">{count(v)}</span></TabsTrigger>)}</TabsList></Tabs><Button size="sm" onClick={() => setCreating(true)}>New reorder request</Button></div>}>
-        <DataTable columns={cols} rows={all.filter(inView)} rowKey={(o) => o.id} searchBy={(o) => `${o.product_name} ${o.supplier_name} ${who(o)}`} loading={orders.loading} empty="No reorder requests yet." />
+        <DataTable mobileCard={card} columns={cols} rows={all.filter(inView)} rowKey={(o) => o.id} searchBy={(o) => `${o.product_name} ${o.supplier_name} ${who(o)}`} loading={orders.loading} empty="No reorder requests yet." />
       </Card>
     </>
   );
