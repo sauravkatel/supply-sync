@@ -37,8 +37,50 @@ function Shell({ active, title, sub, children }: { active: string; title: string
   );
 }
 
-const inBars = [20, 35, 80, 18, 16, 22, 75, 6, 29, 78, 12, 19, 88, 100];
-const outBars = [22, 15, 51, 21, 11, 34, 21, 14, 30, 36, 41, 41, 8, 29];
+const inBars = [16, 28, 64, 14, 13, 18, 60, 5, 23, 62, 10, 15, 70, 307];
+const outBars = [18, 12, 41, 17, 9, 27, 17, 11, 24, 29, 33, 33, 6, 23];
+
+/** Smooth path through points (same look as the real dashboard's curved areas). */
+function curve(pts: [number, number][]) {
+  let d = `M${pts[0]![0]},${pts[0]![1]}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [x0, y0] = pts[i]!, [x1, y1] = pts[i + 1]!;
+    const mx = (x0 + x1) / 2;
+    d += ` C${mx},${y0} ${mx},${y1} ${x1},${y1}`;
+  }
+  return d;
+}
+
+function MiniArea() {
+  const W = 700, H = 110, top = 6, max = 320;
+  const xy = (arr: readonly number[]): [number, number][] => arr.map((v, i) => [(i / (arr.length - 1)) * W, H - (v / max) * (H - top)]);
+  const series = [
+    { arr: inBars, color: "var(--orange)", id: "in" },
+    { arr: outBars, color: "var(--peach)", id: "out" },
+  ];
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" style={{ width: "100%", height: 110, display: "block" }} role="img" aria-label="Stock in and out over 14 days">
+      <defs>
+        {series.map((x) => (
+          <linearGradient key={x.id} id={`ss-fill-${x.id}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="5%" stopColor={x.color} stopOpacity="0.35" />
+            <stop offset="95%" stopColor={x.color} stopOpacity="0.02" />
+          </linearGradient>
+        ))}
+      </defs>
+      {[0, 0.25, 0.5, 0.75].map((f) => <line key={f} x1="0" x2={W} y1={H - f * (H - top)} y2={H - f * (H - top)} stroke="currentColor" strokeOpacity="0.12" strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />)}
+      {[series[1]!, series[0]!].map((x) => {
+        const pts = xy(x.arr), line = curve(pts);
+        return (
+          <g key={x.id}>
+            <path d={`${line} L${W},${H} L0,${H} Z`} fill={`url(#ss-fill-${x.id})`} />
+            <path d={line} fill="none" stroke={x.color} strokeWidth="2" vectorEffect="non-scaling-stroke" />
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
 
 export function DashboardScreen() {
   const stats = [
@@ -66,10 +108,8 @@ export function DashboardScreen() {
           <span className="ss-cap">Stock movement · units received and used per day</span>
           <span className="ss-acts"><b>7D</b><b className="is-on">14D</b></span>
         </div>
-        <div className="ss-bars is-short">
-          {inBars.map((h, i) => <div key={i} className="ss-pair"><i style={{ height: `${h}%` }} /><i style={{ height: `${outBars[i]}%` }} className="is-hot" /></div>)}
-        </div>
-        <div className="ss-legend"><span><i />Stock in</span><span><i className="is-hot" />Stock out</span></div>
+        <MiniArea />
+        <div className="ss-legend"><span><i className="is-hot" />Stock in</span><span><i />Stock out</span></div>
       </div>
       <div className="ss-split is-dash">
         <div className="ss-card ss-table">
