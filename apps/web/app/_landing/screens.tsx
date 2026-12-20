@@ -37,22 +37,22 @@ function Shell({ active, title, sub, children }: { active: string; title: string
   );
 }
 
-const inBars = [40, 22, 0, 55, 18, 0, 34, 62, 12, 0, 48, 26, 0, 30];
-const outBars = [28, 35, 20, 42, 30, 25, 38, 44, 33, 29, 52, 36, 31, 58];
+const inBars = [20, 35, 80, 18, 16, 22, 75, 6, 29, 78, 12, 19, 88, 100];
+const outBars = [22, 15, 51, 21, 11, 34, 21, 14, 30, 36, 41, 41, 8, 29];
 
 export function DashboardScreen() {
   const stats = [
-    ["Inventory value", "Rs 1,146,475", "Across 12 products", false],
-    ["Low-stock products", "2", "Need attention", true],
-    ["Pending approvals", "1", "Waiting on a manager", false],
-    ["Delivery shortfalls", "1", "Received less than ordered", true],
+    ["Inventory value", "Rs 8,317,524", "Across 50 products", false],
+    ["Low-stock products", "1", "Need attention", true],
+    ["Pending approvals", "8", "Waiting on a manager", false],
+    ["Delivery shortfalls", "30", "Received less than ordered", true],
   ] as const;
   const recent = [
-    ["Dec 19, 4:36 PM", "Wheat flour", "OUT", 61, "Sita Staff"],
-    ["Dec 19, 4:32 PM", "Packaging film", "OUT", 2, "Sita Staff"],
-    ["Dec 19, 4:04 PM", "Milk powder", "OUT", 1, "Sita Staff"],
-    ["Dec 19, 12:57 PM", "Palm oil", "OUT", 3, "Sita Staff"],
-    ["Dec 19, 11:25 AM", "Salt", "OUT", 20, "Sita Staff"],
+    ["Dec 20", "Natural Cocoa Powder", "OUT", 20, "Saurav"],
+    ["Dec 20", "Basmati Rice", "OUT", 3, "Roshan KC"],
+    ["Dec 20", "Basmati Rice", "ADJUSTMENT", 2, "Hari Prasad Joshi"],
+    ["Dec 20", "Basmati Rice", "IN", 38, "Deepak Gautam"],
+    ["Dec 20", "Shipping Carton", "IN", 50, "Saurav"],
   ] as const;
   return (
     <Shell active="Dashboard" title="Good afternoon, Mohan Manager." sub="Here's what's happening across your supply chain today.">
@@ -76,7 +76,7 @@ export function DashboardScreen() {
           <div className="ss-toolbar"><span className="ss-cap ss-cap-pad">Recent stock movements</span><small className="ss-more">View all →</small></div>
           <div className="ss-tr ss-th ss-cols-mov"><span>When</span><span>Product</span><span>Type</span><span>Qty</span><span>By</span></div>
           {recent.map(([w, n, t, q, u]) => (
-            <div key={w} className="ss-tr ss-cols-mov"><span>{w}</span><span>{n}</span><span><em className="ss-pill">{t}</em></span><span>{q}</span><span>{u}</span></div>
+            <div key={`${w}-${n}-${t}-${q}`} className="ss-tr ss-cols-mov"><span>{w}</span><span>{n}</span><span><em className="ss-pill">{t}</em></span><span>{q}</span><span>{u}</span></div>
           ))}
         </div>
         <div className="ss-card">
@@ -100,7 +100,7 @@ export function ProductsScreen() {
   return (
     <Shell active="Products" title="Products" sub="Stock is calculated from movements, never edited.">
       <div className="ss-toolbar">
-        <span className="ss-cap">12 products</span>
+        <span className="ss-cap">50 products</span>
         <span className="ss-btn ghost">Draft orders</span><span className="ss-btn ghost">Needs reorder</span><span className="ss-btn ghost">Export CSV</span><span className="ss-btn">Add product</span>
       </div>
       <div className="ss-card ss-table">
