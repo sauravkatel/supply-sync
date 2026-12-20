@@ -15,7 +15,7 @@ import type {
 } from "@repo/api-contract";
 import dotenv from "dotenv";
 import { z } from "zod";
-import { all, api } from "./api.js";
+import { all, api, userToken } from "./api.js";
 
 dotenv.config({ path: resolve(process.cwd(), "../../.env") });
 
@@ -286,10 +286,15 @@ export function handleMcpRequest(
     res.writeHead(404).end();
     return;
   }
+  const bearer = req.headers.authorization?.match(/^Bearer (.+)$/)?.[1];
+  if (!bearer && !process.env.SUPPLY_SYNC_EMAIL) {
+    res.writeHead(401).end();
+    return;
+  }
   let raw = "";
   req.on("data", (c: Buffer) => (raw += c));
   req.on("end", () =>
-    void (async () => {
+    void userToken.run(bearer, async () => {
       const writes =
         process.env.SUPPLY_SYNC_ALLOW_WRITES === "1" ||
         url.searchParams.get("writes") === "1";
@@ -298,7 +303,7 @@ export function handleMcpRequest(
       res.on("close", () => void server.close());
       await server.connect(transport);
       await transport.handleRequest(req, res, JSON.parse(raw || "null"));
-    })().catch(() => res.headersSent || res.writeHead(400).end()),
+    }).catch(() => res.headersSent || res.writeHead(400).end()),
   );
 }
 
@@ -306,4 +311,4 @@ const port = Number(process.env.MCP_PORT ?? process.env.PORT ?? 8001);
 if (!Number.isInteger(port) || port < 1 || port > 65_535) {
   throw new Error("MCP_PORT must be an integer between 1 and 65535");
 }
-createServer(handleMcpRequest).listen(port, "127.0.0.1");
+createServer(handleMcpRequest).listen(port, process.env.MCP_HOST ?? "127.0.0.1");

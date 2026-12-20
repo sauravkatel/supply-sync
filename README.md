@@ -121,7 +121,7 @@ and records are for development and testing only.
 
 ## AI assistant
 
-`POST /ai/chat` and `GET /ai/summary` call Gemini. Set `GEMINI_API_KEY` in `.env` (optional: `GEMINI_MODEL`, default `gemini-2.5-flash`). Without a key both return 503 `ai_not_configured`.
+`POST /ai/chat` and `GET /ai/summary` call Gemini. Set `GEMINI_API_KEY` in `.env` (optional: `GEMINI_MODEL`, default `gemini-3.1-flash-lite`). Without a key both return 503 `ai_not_configured`.
 
 ## Vercel deployment
 

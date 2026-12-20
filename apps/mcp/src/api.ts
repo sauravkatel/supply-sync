@@ -1,4 +1,7 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import type { LoginResponse, PaginatedResponse } from "@repo/api-contract";
+
+export const userToken = new AsyncLocalStorage<string | undefined>();
 
 const apiBase = () =>
   process.env.SUPPLY_SYNC_API_URL
@@ -18,13 +21,14 @@ async function login(): Promise<void> {
 }
 
 export async function api<T>(path: string, body?: unknown, retry = true): Promise<T> {
-  if (!accessToken) await login();
+  const user = userToken.getStore();
+  if (!user && !accessToken) await login();
   const res = await fetch(apiBase() + path, {
     method: body === undefined ? "GET" : "POST",
-    headers: { authorization: `Bearer ${accessToken}`, ...(body === undefined ? {} : { "content-type": "application/json" }) },
+    headers: { authorization: `Bearer ${user ?? accessToken}`, ...(body === undefined ? {} : { "content-type": "application/json" }) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  if (res.status === 401 && retry) {
+  if (res.status === 401 && retry && !user) {
     accessToken = undefined;
     await login();
     return api<T>(path, body, false);

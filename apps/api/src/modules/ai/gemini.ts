@@ -14,7 +14,7 @@ export interface ToolDeclaration {
 }
 
 async function generate(body: Record<string, unknown>): Promise<Content> {
-  const model = process.env.GEMINI_MODEL ?? "gemini-2.5-flash";
+  const model = process.env.GEMINI_MODEL ?? "gemini-3.1-flash-lite";
   let res: Response;
   try {
     res = await fetch(`${BASE}/models/${model}:generateContent`, {
