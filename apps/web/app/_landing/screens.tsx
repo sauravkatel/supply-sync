@@ -37,8 +37,8 @@ function Shell({ active, title, sub, children }: { active: string; title: string
   );
 }
 
-const inBars = [16, 28, 64, 14, 13, 18, 60, 5, 23, 62, 10, 15, 70, 307];
-const outBars = [18, 12, 41, 17, 9, 27, 17, 11, 24, 29, 33, 33, 6, 23];
+const inBars = [41, 53, 64, 64, 38, 43, 60, 30, 48, 62, 35, 40, 70, 57];
+const outBars = [18, 12, 41, 17, 9, 27, 17, 11, 24, 29, 33, 33, 6, 43];
 
 /** Smooth path through points (same look as the real dashboard's curved areas). */
 function curve(pts: [number, number][]) {
@@ -52,7 +52,7 @@ function curve(pts: [number, number][]) {
 }
 
 function MiniArea() {
-  const W = 700, H = 110, top = 6, max = 320;
+  const W = 700, H = 110, top = 6, max = 80;
   const xy = (arr: readonly number[]): [number, number][] => arr.map((v, i) => [(i / (arr.length - 1)) * W, H - (v / max) * (H - top)]);
   const series = [
     { arr: inBars, color: "var(--orange)", id: "in" },
