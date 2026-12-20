@@ -12,7 +12,7 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } f
 import { LoadError } from "../../../components/load-error";
 import { Screen } from "../../../components/screen";
 import { api } from "../../../lib/api";
-import { money, orderTone, when } from "../../../lib/fmt";
+import { money, orderBy, orderTone, when } from "../../../lib/fmt";
 import { useLoad } from "../../../lib/use-load";
 
 const DAY = 864e5;
@@ -30,7 +30,7 @@ const ocols: Column<Order>[] = [
   { key: "t", header: "Created", render: (o) => when(o.created_at) },
   { key: "q", header: "Qty", numeric: true, render: (o) => `${o.received_quantity}/${o.quantity}` },
   { key: "s", header: "Status", render: (o) => <Badge tone={orderTone[o.status]}>{o.status}</Badge> },
-  { key: "b", header: "By", render: (o) => o.created_by },
+  { key: "b", header: "By", render: (o) => orderBy(o) },
 ];
 
 function Body({ id }: { id: string }) {

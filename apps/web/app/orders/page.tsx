@@ -14,7 +14,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { LoadError } from "../../components/load-error";
 import { Screen } from "../../components/screen";
 import { api } from "../../lib/api";
-import { orderTone, when } from "../../lib/fmt";
+import { orderBy, orderTone, when } from "../../lib/fmt";
 import { formError } from "../../lib/validate";
 import { errMsg, useLoad } from "../../lib/use-load";
 import { Notice } from "@/components/ds/notice";
@@ -92,7 +92,7 @@ function Body({ user }: { user: User }) {
   const inView = (o: Order) => view === "all" || (view === "open" ? OPEN.includes(o.status) : view === "closed" ? o.status !== "Pending" && !OPEN.includes(o.status) : o.status === view);
   const all = orders.data?.items ?? [];
   const count = (v: string) => all.filter((o) => v === "all" || (v === "open" ? OPEN.includes(o.status) : v === "closed" ? o.status !== "Pending" && !OPEN.includes(o.status) : o.status === v)).length;
-  const who = (o: Order) => o.created_by_name ?? (/^[0-9a-f-]{32,36}$/i.test(o.created_by) ? (o.is_automatic ? "System" : "Unknown user") : o.created_by);
+  const who = orderBy;
   const go = (fn: () => Promise<unknown>) => void run(async () => { await fn(); });
   const actions = (o: Order) => {
     const menu: { label: string; fn: () => void }[] = [];

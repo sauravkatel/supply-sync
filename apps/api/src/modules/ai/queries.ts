@@ -28,6 +28,7 @@ const toOrder = (r: Record<string, unknown>): Order => ({
   product_sku: String(r.product_sku), quantity: Number(r.quantity), received_quantity: Number(r.received_quantity),
   unit_cost: Number(r.unit_cost), supplier_name: String(r.supplier_name), status: String(r.status) as Order["status"],
   is_automatic: Boolean(r.is_automatic), created_by: String(r.created_by),
+  created_by_name: r.created_by_name == null ? undefined : String(r.created_by_name),
   approved_by: r.approved_by === null ? null : String(r.approved_by), rejection_note: r.rejection_note === null ? null : String(r.rejection_note),
   created_at: iso(r.created_at), updated_at: iso(r.updated_at),
   ordered_at: r.ordered_at === null ? null : iso(r.ordered_at), received_at: r.received_at === null ? null : iso(r.received_at),
@@ -80,9 +81,10 @@ export async function listLowStock(): Promise<Product[]> {
 }
 
 const orderSelect = `select o.id, o.product_id, p.name as product_name, p.sku as product_sku, o.quantity, o.received_quantity,
-       o.unit_cost, o.supplier_name, o.status, o.is_automatic, o.created_by, o.approved_by, o.rejection_note,
+       o.unit_cost, o.supplier_name, o.status, o.is_automatic, o.created_by, cu.name as created_by_name, o.approved_by, o.rejection_note,
        o.created_at, o.updated_at, o.ordered_at, o.received_at
-  from public.orders o join public.products p on p.id = o.product_id`;
+  from public.orders o join public.products p on p.id = o.product_id
+  left join public.users cu on cu.id::text = o.created_by::text`;
 
 export async function getPendingOrders(): Promise<Order[]> {
   return (await query(`${orderSelect} where o.status = 'Pending' order by o.created_at desc limit 50`)).rows.map(toOrder);
