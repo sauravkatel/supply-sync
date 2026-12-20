@@ -1,21 +1,21 @@
 "use client";
 
-import type { BusinessSummary, StockMovement } from "@repo/api-contract";
+import type { StockMovement } from "@repo/api-contract";
 import { ArrowRight } from "@phosphor-icons/react";
 import { useState, type ReactNode } from "react";
 import { Badge } from "@/components/ds/badge";
-import { Button } from "@/components/ds/button";
 import { Card } from "@/components/ds/card";
 import { DataTable, type Column } from "@/components/ds/data-table";
 import { Notice } from "@/components/ds/notice";
 import { StatStrip } from "@/components/ds/stat-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { SummaryDialog } from "../../components/summary-dialog";
 import { MovementChart } from "../../components/movement-chart";
 import { Screen } from "../../components/screen";
 import { api } from "../../lib/api";
 import { money, when } from "../../lib/fmt";
-import { errMsg, useLoad } from "../../lib/use-load";
+import { useLoad } from "../../lib/use-load";
 
 const cols: Column<StockMovement>[] = [
   { key: "t", header: "When", render: (m) => when(m.timestamp) },
@@ -53,15 +53,13 @@ function Body() {
   const { data, error } = useLoad(api.dashboard);
   const products = useLoad(api.products);
   const [range, setRange] = useState("14");
-  const [sum, setSum] = useState<BusinessSummary>();
-  const [sumErr, setSumErr] = useState<string>();
-  const gen = () => api.summary().then(setSum, (e: unknown) => setSumErr(errMsg(e)));
 
   if (error) return <Notice bad>{error}</Notice>;
   if (!data) return <Wait />;
   const n = products.data?.items.length;
   return (
     <>
+      <div className="flex justify-end"><SummaryDialog /></div>
       <StatStrip
         items={[
           { label: "Inventory value", value: money(data.total_inventory_value), hint: n === undefined ? undefined : `Across ${n} products` },
@@ -86,25 +84,9 @@ function Body() {
           <MovementChart data={data.movement_chart.slice(-Number(range))} />
         </Card>
       </div>
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card flush className="lg:col-span-2" title="Recent stock movements" action={<More href="/movements">View all</More>}>
+      <div className="grid gap-4">
+        <Card flush title="Recent stock movements" action={<More href="/movements">View all</More>}>
           <DataTable columns={cols} rows={data.recent_movements.slice(0, 6)} rowKey={(m) => m.id} />
-        </Card>
-        <Card title="Business summary" action={<Button size="sm" onClick={gen}>Generate</Button>}>
-          {sumErr ? <Notice bad>{sumErr}</Notice> : null}
-          {sum ? (
-            <div className="flex flex-col gap-3">
-              <p className="text-sm leading-relaxed">{sum.summary}</p>
-              <div className="flex flex-wrap gap-1.5">
-                {sum.low_stock_products.map((p, i) => <Badge key={`${p.name}-${i}`} tone="bad">{p.name} {p.current_stock}/{p.minimum_stock}</Badge>)}
-                {sum.pending_orders.map((o, i) => <Badge key={`${o.product_name}-${i}`} tone="warn">{o.product_name} x{o.quantity}</Badge>)}
-                {sum.recent_shortfalls.map((s, i) => <Badge key={`${s.product_name}-${i}`} tone="bad">{s.product_name} short {s.shortfall_quantity}</Badge>)}
-                {sum.top_moving_products.map((t, i) => <Badge key={`${t.product_name}-${i}`} tone="info">{t.product_name} {t.movement_quantity}</Badge>)}
-              </div>
-            </div>
-          ) : (
-            <span className="text-sm text-muted-foreground">Generate a briefing built from live data.</span>
-          )}
         </Card>
       </div>
     </>
