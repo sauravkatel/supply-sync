@@ -117,15 +117,30 @@ export async function handleAiChat(request: IncomingMessage, response: ServerRes
   }
 }
 
+const sumBy = <T,>(rows: T[], name: (r: T) => string, n: (r: T) => number) => {
+  const m = new Map<string, { name: string; total: number; rows: number }>();
+  for (const r of rows) {
+    const e = m.get(name(r)) ?? { name: name(r), total: 0, rows: 0 };
+    e.total += n(r);
+    e.rows += 1;
+    m.set(e.name, e);
+  }
+  return [...m.values()].sort((x, y) => y.total - x.total);
+};
+
 function fallbackSummary(d: Omit<BusinessSummary, "summary">): string {
-  const low = d.low_stock_products.map((p) => `${p.name} (${p.current_stock} left, minimum ${p.minimum_stock})`);
-  const lines = [
-    low.length ? `${low.length} product${low.length > 1 ? "s are" : " is"} at or below minimum: ${low.join(", ")}.` : "No products are below their minimum stock.",
-    d.pending_orders.length ? `${d.pending_orders.length} reorder request${d.pending_orders.length > 1 ? "s wait" : " waits"} for approval.` : "No reorder requests are waiting for approval.",
-    d.recent_shortfalls.length ? `${d.recent_shortfalls.length} recent delivery shortfall${d.recent_shortfalls.length > 1 ? "s" : ""}: ${d.recent_shortfalls.map((s) => `${s.product_name} short by ${s.shortfall_quantity}`).join(", ")}.` : "No recent delivery shortfalls.",
-    d.top_moving_products.length ? `Fastest movers: ${d.top_moving_products.map((p) => `${p.product_name} (${p.movement_quantity})`).join(", ")}.` : "",
-  ];
-  return lines.filter(Boolean).join("\n");
+  const low = d.low_stock_products;
+  const pend = sumBy(d.pending_orders, (o) => o.product_name, (o) => o.quantity);
+  const short = sumBy(d.recent_shortfalls, (s) => s.product_name, (s) => s.shortfall_quantity);
+  const top = d.top_moving_products[0];
+  return [
+    `HEADLINE: ${low.length ? `${low.length} product${low.length > 1 ? "s need" : " needs"} restocking` : "Stock levels look healthy"}`,
+    low.length ? `- Below minimum: ${low.map((p) => `${p.name} (${p.current_stock}/${p.minimum_stock})`).join(", ")}.` : "",
+    pend.length ? `- ${d.pending_orders.length} orders await approval, across ${pend.length} product${pend.length > 1 ? "s" : ""}.` : "",
+    short.length ? `- Delivery shortfalls: ${short.map((s) => `${s.name} (${s.total})`).join(", ")}.` : "",
+    top ? `- Fastest mover: ${top.product_name} (${top.movement_quantity}).` : "",
+    `ACTION: ${low[0] ? `Restock ${low[0].name} first.` : pend[0] ? `Review the ${pend[0].name} orders.` : "No action needed."}`,
+  ].filter(Boolean).join("\n");
 }
 
 export async function handleAiSummary(response: ServerResponse): Promise<void> {
@@ -157,9 +172,15 @@ export async function handleAiSummary(response: ServerResponse): Promise<void> {
     let source: BusinessSummary["source"] = "fallback";
     if (isAiConfigured()) {
       try {
+        const brief = {
+          low_stock: data.low_stock_products,
+          pending_orders_by_product: sumBy(data.pending_orders, (o) => o.product_name, (o) => o.quantity).map((e) => ({ product: e.name, units: e.total, orders: e.rows })),
+          shortfalls_by_product: sumBy(data.recent_shortfalls, (x) => x.product_name, (x) => x.shortfall_quantity).map((e) => ({ product: e.name, units_short: e.total })),
+          top_moving: data.top_moving_products,
+        };
         summary = await writeText(
-          "You write short inventory briefings. Use only the data given and never invent figures.",
-          `Write a concise business briefing (under 110 words, plain text, no markdown) covering low-stock products, pending approvals, recent delivery shortfalls and top-moving products, and end with the one thing to do first. Data for the last 30 days:\n${JSON.stringify(data)}`,
+          "You write inventory briefings for a busy operations manager. Use only the data given, never invent figures, plain text only, no markdown.",
+          `Write a briefing for the last 30 days in EXACTLY this format:\nHEADLINE: one sentence of at most 14 words giving the overall status\n- up to 4 bullets, each one fact under 18 words, most urgent first (stock risks, pending approvals, delivery shortfalls, fast movers); name products and give the key number\nACTION: one sentence, the single most important thing to do first\nPending orders are reorder requests already placed that wait for a manager to approve them, so never suggest ordering again for those products: suggest approving them. No other text. Data:\n${JSON.stringify(brief)}`,
         );
         source = "ai";
       } catch {
