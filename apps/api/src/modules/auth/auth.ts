@@ -558,7 +558,7 @@ export async function handleRegister(
     const passwordHash = await bcrypt.hash(input.password!, 12);
     const inserted = await query(
       `insert into public.users (id, name, email, role, password_hash)
-       values ($1, $2, $3, 'Warehouse Staff', $4)
+       values ($1, $2, $3, 'Admin', $4)
        returning id`,
       [randomUUID(), name, email, passwordHash],
     );
@@ -567,7 +567,7 @@ export async function handleRegister(
       throw new Error("User registration did not return the created user.");
     }
 
-    const user: User = { id, name, email, role: "Warehouse Staff" };
+    const user: User = { id, name, email, role: "Admin" };
     recordAuditOnSuccess(response, user, "Registered account");
     const result: LoginResponse = {
       access_token: createAccessToken(user.id),
@@ -613,13 +613,10 @@ export async function handleSetOwnRole(
     });
     return;
   }
-  const { rows } = await query<{ total: number }>(
-    "select count(*)::int as total from public.users where is_active",
-  );
-  if ((rows[0]?.total ?? 0) > 1) {
+  if (user.role !== "Admin") {
     sendJson(response, 403, {
       code: "forbidden",
-      message: "Only the sole member of the company can change their own role. Ask an admin.",
+      message: "Only an admin can change their own role. Ask an admin.",
     });
     return;
   }
