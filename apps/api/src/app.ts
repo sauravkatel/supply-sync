@@ -9,6 +9,7 @@ import {
   getAuthenticatedUser,
   handleLogin,
   handleRegister,
+  handleSetOwnRole,
   revokeBearerToken,
   sendForbidden,
   sendJson,
@@ -161,6 +162,7 @@ async function handleRequest(
     receiveOrder: "Received order",
     cancelOrder: "Cancelled order",
     updateAdminUser: "Updated user",
+    setOwnRole: "Changed own role",
     resetDemoDatabase: "Reset demo data",
   };
   const action = auditAction[route.operationId];
@@ -191,6 +193,11 @@ async function handleRequest(
       sendJson(response, 200, authenticatedUser);
       return;
     }
+  }
+
+  if (route.operationId === "setOwnRole" && authenticatedUser) {
+    await handleSetOwnRole(request, response, authenticatedUser);
+    return;
   }
 
   if (route.operationId === "listAuditEntries") {

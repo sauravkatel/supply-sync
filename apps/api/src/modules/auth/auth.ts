@@ -595,3 +595,34 @@ export async function handleRegister(
     });
   }
 }
+
+const roles: readonly User["role"][] = ["Admin", "Manager", "Warehouse Staff"];
+
+export async function handleSetOwnRole(
+  request: IncomingMessage,
+  response: ServerResponse,
+  user: User,
+): Promise<void> {
+  const body = await readJsonBody(request);
+  const role = (body as { role?: unknown } | null)?.role;
+  if (!roles.includes(role as User["role"])) {
+    sendJson(response, 422, {
+      code: "validation_error",
+      message: "One or more fields are invalid.",
+      details: { fields: { role: "Role must be Admin, Manager or Warehouse Staff." } },
+    });
+    return;
+  }
+  const { rows } = await query<{ total: number }>(
+    "select count(*)::int as total from public.users where is_active",
+  );
+  if ((rows[0]?.total ?? 0) > 1) {
+    sendJson(response, 403, {
+      code: "forbidden",
+      message: "Only the sole member of the company can change their own role. Ask an admin.",
+    });
+    return;
+  }
+  await query("update public.users set role = $1 where id::text = $2", [role as string, user.id]);
+  sendJson(response, 200, { ...user, role });
+}
